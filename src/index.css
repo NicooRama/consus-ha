@@ -196,3 +196,56 @@ select.field {
   background-size: 1.3rem;
   padding-right: 2.2rem;
 }
+
+/* ---------- Tarjetas estilo Home Assistant (paneles) ---------- */
+.ha-card {
+  --c: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  transition: background 0.2s, border-color 0.2s;
+}
+.ha-card .ha-icon {
+  background: var(--surface-3);
+  color: var(--muted);
+}
+.ha-card[data-active="true"] .ha-icon {
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+  color: var(--c);
+}
+.ha-card[data-unavailable="true"] {
+  opacity: 0.5;
+}
+.ha-feature {
+  height: 42px;
+}
+.ha-feature .range {
+  height: 42px;
+  border-radius: 12px;
+}
+.ha-feature .range::-webkit-slider-thumb {
+  width: 6px;
+  height: 22px;
+  border-radius: 3px;
+}
+.ha-feature .range::-moz-range-thumb {
+  width: 6px;
+  height: 22px;
+  border-radius: 3px;
+}
+.ha-btn {
+  display: grid;
+  place-items: center;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--surface-3);
+  color: var(--fg);
+  transition: filter 0.15s, transform 0.1s;
+}
+.ha-btn:hover {
+  filter: brightness(0.96);
+}
+.ha-btn:active {
+  transform: scale(0.97);
+}

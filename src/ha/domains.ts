@@ -38,6 +38,7 @@ const DOMAINS: Record<string, DomainMeta> = {
   weather: { label: 'Tiempo', icon: 'mdi:weather-partly-cloudy', color: '#38bdf8' },
   update: { label: 'Actualizaciones', icon: 'mdi:package-up', color: '#94a3b8' },
   zone: { label: 'Zonas', icon: 'mdi:map-marker-radius', color: '#94a3b8' },
+  remote: { label: 'Controles remotos', icon: 'mdi:remote', color: '#94a3b8' },
   number: { label: 'Números', icon: 'mdi:ray-vertex', color: '#38bdf8' },
 };
 
@@ -159,8 +160,13 @@ export interface PrimaryAction {
   domain: string;
   service: string;
   data?: Record<string, unknown>;
+  /** A quién se aplica. Sin definir = la propia entidad; null = sin target (servicio global). */
+  target?: string | string[] | null;
   label: string;
 }
+
+/** Lo que hace una tarjeta al tocarla cuando se configuró algo distinto a la acción principal. */
+export type TapOverride = PrimaryAction | 'more-info' | 'none';
 
 /** Acción al tocar la tarjeta. null = abre el detalle (p. ej. clima o cerraduras, por seguridad). */
 export function primaryAction(e: HassEntity): PrimaryAction | null {

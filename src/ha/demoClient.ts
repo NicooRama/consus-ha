@@ -1,3 +1,4 @@
+import { hsToRgb, isRgb, rgbToHs } from '../lib/color';
 import { slugify } from '../lib/format';
 import { durationToSeconds, type AutomationConfig, type Raw } from './automation';
 import { domainOf } from './domains';
@@ -13,6 +14,7 @@ import type {
   HelperDomain,
   HistoryPoint,
   Registries,
+  SceneConfig,
   TemplateResult,
 } from './types';
 
@@ -54,6 +56,8 @@ const SEED: Array<[string, string, Attrs, string | null]> = [
   ['switch.riego', 'off', { friendly_name: 'Riego', icon: 'mdi:sprinkler-variant', device_class: 'switch' }, 'exterior'],
   ['climate.living', 'heat', { friendly_name: 'Calefacción', current_temperature: 20.5, temperature: 22, hvac_modes: ['off', 'heat', 'cool', 'auto'], hvac_action: 'heating', min_temp: 7, max_temp: 30, target_temp_step: 0.5 }, 'living'],
   ['climate.dormitorio', 'off', { friendly_name: 'Aire acondicionado', current_temperature: 19.8, temperature: 24, hvac_modes: ['off', 'cool', 'heat', 'dry', 'fan_only'], hvac_action: 'off', min_temp: 16, max_temp: 30, target_temp_step: 1 }, 'dormitorio'],
+  ['remote.broadlink_living', 'on', { friendly_name: 'Broadlink living', icon: 'mdi:remote' }, 'living'],
+  ['remote.broadlink_dormitorio', 'on', { friendly_name: 'Broadlink dormitorio', icon: 'mdi:remote' }, 'dormitorio'],
   ['cover.living_persiana', 'open', { friendly_name: 'Persiana', current_position: 70, supported_features: 15 }, 'living'],
   ['cover.dormitorio_cortina', 'closed', { friendly_name: 'Cortina', current_position: 0, device_class: 'curtain', supported_features: 15 }, 'dormitorio'],
   ['cover.garage', 'closed', { friendly_name: 'Portón garage', device_class: 'garage', supported_features: 3 }, 'exterior'],
@@ -163,6 +167,66 @@ const DEMO_CONFIGS: Record<string, LovelaceConfig> = {
         ],
       },
       {
+        // Vista con el formato que arma el editor de Home Assistant (features, grid_options, column_span).
+        title: 'Living Room',
+        path: 'living-room',
+        icon: 'mdi:sofa',
+        type: 'sections',
+        max_columns: 4,
+        sections: [
+          { type: 'grid', column_span: 4, cards: [{ type: 'heading', heading: 'Living Room', icon: 'mdi:sofa' }] },
+          {
+            type: 'grid',
+            cards: [
+              { type: 'heading', heading: 'Luces', heading_style: 'subtitle' },
+              { type: 'tile', entity: 'light.living_techo', features: [{ type: 'light-brightness' }, { type: 'light-color-temp' }, { type: 'light-color-favorites' }] },
+              { type: 'tile', entity: 'light.living_tira_led', features: [{ type: 'light-brightness' }, { type: 'light-color-temp' }, { type: 'light-color-favorites' }] },
+              { type: 'tile', entity: 'scene.cine' },
+              { type: 'tile', entity: 'scene.buenas_noches' },
+            ],
+          },
+          {
+            type: 'grid',
+            cards: [
+              { type: 'heading', heading: 'Cortinas', heading_style: 'subtitle' },
+              { type: 'tile', entity: 'cover.living_persiana', features: [{ type: 'cover-open-close' }] },
+              { type: 'tile', entity: 'scene.despertar', features: [{ type: 'button' }] },
+              { type: 'tile', entity: 'script.salir_de_casa', features: [{ type: 'button' }] },
+            ],
+          },
+          {
+            type: 'grid',
+            cards: [
+              { type: 'heading', heading: 'Clima', heading_style: 'subtitle' },
+              { type: 'tile', entity: 'climate.living', grid_options: { columns: 3, rows: 1 } },
+              { type: 'tile', entity: 'climate.dormitorio', grid_options: { columns: 3, rows: 1 } },
+              { type: 'tile', entity: 'fan.oficina', grid_options: { columns: 3, rows: 1 } },
+              { type: 'tile', entity: 'switch.riego', grid_options: { columns: 3, rows: 1 } },
+            ],
+          },
+          {
+            type: 'grid',
+            cards: [
+              { type: 'heading', heading: 'Aspiradora', heading_style: 'subtitle' },
+              { type: 'tile', entity: 'vacuum.robot', features: [{ type: 'vacuum-commands', commands: ['start_pause', 'stop', 'return_home'] }] },
+              { type: 'tile', entity: 'sensor.living_humedad' },
+              { type: 'tile', entity: 'binary_sensor.movimiento_living' },
+            ],
+          },
+          {
+            type: 'grid',
+            cards: [
+              { type: 'heading', heading: 'Cocina', icon: 'mdi:fridge' },
+              { type: 'heading', heading: 'Luces', heading_style: 'subtitle', grid_options: { columns: 6 } },
+              { type: 'heading', heading: 'Enchufes', heading_style: 'subtitle', grid_options: { columns: 6 } },
+              { type: 'tile', entity: 'light.cocina', features: [{ type: 'toggle' }, { type: 'light-brightness' }] },
+              { type: 'tile', entity: 'switch.cafetera', features: [{ type: 'toggle' }] },
+              { type: 'tile', entity: 'switch.oficina_monitor', features: [{ type: 'toggle' }] },
+            ],
+          },
+        ],
+      },
+      {
         title: 'Escenas',
         path: 'escenas',
         icon: 'mdi:palette',
@@ -250,6 +314,7 @@ class DemoClient implements HaClient {
   private reg: EntityRegistryEntry[] = [];
   private templates = new Map<string, string>(); // entity_id -> template (template sensors)
   private groups = new Map<string, string[]>(); // entity_id -> members
+  private scenes = new Map<string, SceneConfig['entities']>(); // entity_id -> estados
   private entityListeners = new Set<(e: HassEntities) => void>();
   private regListeners = new Set<(r: Registries) => void>();
   private templateListeners = new Set<() => void>();
@@ -496,12 +561,68 @@ class DemoClient implements HaClient {
       ids.forEach((id) => void this.fire(id, true));
       return;
     }
+    if (domain === 'remote' && service === 'learn_command') {
+      await delay(1800); // como si alguien apretara el control enseguida
+      return;
+    }
+    if (domain === 'remote' && service === 'delete_command') return;
+    if (domain === 'remote' && (service === 'turn_on' || service === 'turn_off')) {
+      ids.forEach((id) => this.patch(id, service === 'turn_on' ? 'on' : 'off', {}));
+      this.emitEntities();
+      return;
+    }
+    if (domain === 'remote' && service === 'send_command') {
+      const name = ids.map((id) => this.entities[id]?.attributes.friendly_name ?? id).join(', ');
+      const n = { title: name, message: '📡 Se mandó el código infrarrojo' };
+      this.notifyListeners.forEach((l) => l(n));
+      return;
+    }
+    if (domain === 'scene' && service === 'apply') {
+      this.applyScene((data.entities ?? {}) as SceneConfig['entities']);
+      this.emitEntities();
+      return;
+    }
     for (const id of ids) {
       const e = this.entities[id];
       if (!e) throw new Error(`La entidad ${id} no existe`);
+      // Grupos: el servicio se aplica a los miembros (el estado del grupo se recalcula a partir de ellos).
+      const members = this.groups.get(id);
+      if (members) {
+        for (const m of members) if (this.entities[m]) this.applyService(this.entities[m], domain, service, data);
+        continue;
+      }
       this.applyService(e, domain, service, data);
+      if (domain === 'scene' && service === 'turn_on') this.applyScene(this.scenes.get(id) ?? {});
     }
     this.emitEntities();
+  }
+
+  /** Lleva cada entidad al estado guardado en la escena. */
+  private applyScene(states: SceneConfig['entities']) {
+    for (const [id, st] of Object.entries(states)) {
+      const e = this.entities[id];
+      if (!e) continue;
+      const d = domainOf(id);
+      const { state, ...attrs } = st as Attrs;
+      try {
+        if (d === 'cover') {
+          if (attrs.current_position != null) this.applyService(e, d, 'set_cover_position', { position: attrs.current_position });
+          else this.applyService(e, d, state === 'closed' ? 'close_cover' : 'open_cover', {});
+        } else if (d === 'fan' && state === 'on' && attrs.percentage != null) {
+          this.applyService(e, d, 'set_percentage', { percentage: attrs.percentage });
+        } else if (d === 'light' && state === 'on') {
+          const data: Attrs = {};
+          if (attrs.brightness != null) data.brightness_pct = Math.round(Number(attrs.brightness) / 2.55);
+          if (attrs.color_temp_kelvin != null) data.color_temp_kelvin = attrs.color_temp_kelvin;
+          if (isRgb(attrs.rgb_color)) data.rgb_color = attrs.rgb_color;
+          this.applyService(e, d, 'turn_on', data);
+        } else if (state === 'on' || state === 'off') {
+          this.applyService(e, d, state === 'on' ? 'turn_on' : 'turn_off', {});
+        }
+      } catch {
+        // El modo demo no simula todo: se ignora lo que no sabe aplicar.
+      }
+    }
   }
 
   private applyService(e: HassEntity, domain: string, service: string, data: Attrs) {
@@ -516,6 +637,9 @@ class DemoClient implements HaClient {
       else if (a.brightness == null && a.supported_color_modes?.[0] !== 'onoff') attrs.brightness = 255;
       if (data.color_temp_kelvin != null) Object.assign(attrs, { color_temp_kelvin: data.color_temp_kelvin, color_mode: 'color_temp', hs_color: undefined });
       if (data.hs_color != null) Object.assign(attrs, { hs_color: data.hs_color, color_mode: 'hs' });
+      if (isRgb(data.rgb_color)) Object.assign(attrs, { hs_color: rgbToHs(data.rgb_color), rgb_color: data.rgb_color, color_mode: 'hs' });
+      else if (Array.isArray(attrs.hs_color)) attrs.rgb_color = hsToRgb(attrs.hs_color[0], attrs.hs_color[1]);
+      if (data.brightness != null) attrs.brightness = Number(data.brightness);
       this.patch(id, 'on', attrs);
       return;
     }
@@ -580,6 +704,13 @@ class DemoClient implements HaClient {
         return;
       case 'vacuum.start':
         this.patch(id, 'cleaning', {});
+        return;
+      case 'vacuum.stop':
+      case 'vacuum.pause':
+        this.patch(id, 'idle', {});
+        return;
+      case 'cover.toggle':
+        this.patch(id, e.state === 'closed' ? 'open' : 'closed', a.current_position != null ? { current_position: e.state === 'closed' ? 100 : 0 } : {});
         return;
       case 'vacuum.return_to_base':
         this.patch(id, 'docked', {});
@@ -768,6 +899,7 @@ class DemoClient implements HaClient {
     this.automations.delete(entry.entity_id);
     this.templates.delete(entry.entity_id);
     this.groups.delete(entry.entity_id);
+    this.scenes.delete(entry.entity_id);
     this.emitRegistries();
     this.emitEntities();
   }
@@ -805,6 +937,24 @@ class DemoClient implements HaClient {
       this.emitRegistries();
     }
     this.automations.set(entityId, full);
+    this.emitEntities();
+    return entityId;
+  }
+
+  async saveScene(config: SceneConfig) {
+    await delay(350);
+    const name = config.name.trim() || 'Escena';
+    const id = config.id ?? String(Date.now());
+    const existing = this.reg.find((r) => r.platform === 'homeassistant' && r.unique_id === id);
+    const entityId = existing?.entity_id ?? `scene.${this.uniqueId('scene', name)}`;
+    const attrs: Attrs = { friendly_name: name, id, entity_id: Object.keys(config.entities), ...(config.icon ? { icon: config.icon } : {}) };
+    if (existing && this.entities[entityId]) this.patch(entityId, this.entities[entityId].state, attrs);
+    else {
+      this.entities[entityId] = mk(entityId, 'unknown', attrs);
+      this.reg.push(regEntry(entityId, null, { platform: 'homeassistant', unique_id: id }));
+      this.emitRegistries();
+    }
+    this.scenes.set(entityId, structuredClone(config.entities));
     this.emitEntities();
     return entityId;
   }

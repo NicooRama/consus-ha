@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import type { AutomationConfig } from './automation';
 import type { Dashboard, DashboardInput, LovelaceConfig } from './lovelace';
@@ -55,7 +56,19 @@ export interface EntityChanges {
   name?: string | null;
   icon?: string | null;
   area_id?: string | null;
+  hidden_by?: 'user' | null;
 }
+
+/** Escena en el formato de scenes.yaml: estado deseado por entidad ({ state: 'on', brightness: 255, rgb_color: [...] }). */
+export interface SceneConfig {
+  id?: string;
+  name: string;
+  icon?: string;
+  entities: Record<string, Record<string, unknown>>;
+}
+
+/** Escena creada desde el editor de Home Assistant (o desde esta app): se puede borrar por la API. */
+export const isEditableScene = (entry: EntityRegistryEntry) => entry.platform === 'homeassistant' && entry.entity_id.startsWith('scene.') && !!entry.unique_id;
 
 export const HELPER_DOMAINS = [
   'input_boolean',
@@ -91,6 +104,8 @@ export interface HaClient {
   /** Crea una entidad por config flow (template, group) y devuelve el entity_id resultante. */
   createFlowEntry(handler: FlowHandler, step: string, data: Record<string, unknown>): Promise<string>;
   updateEntity(entityId: string, changes: EntityChanges): Promise<void>;
+  /** options del registro de la entidad (p. ej. options.light.favorite_colors). null si no está registrada. */
+  getEntityOptions?(entityId: string): Promise<Record<string, any> | null>;
   deleteEntity(entry: EntityRegistryEntry): Promise<void>;
   createArea(name: string, icon?: string | null): Promise<Area>;
   /** Config de una automatización creada desde la UI (null si está en YAML sin id). */
@@ -98,6 +113,8 @@ export interface HaClient {
   /** Crea o actualiza una automatización y devuelve su entity_id. */
   saveAutomation(config: AutomationConfig): Promise<string>;
   deleteAutomation(configId: string): Promise<void>;
+  /** Crea o actualiza una escena (scenes.yaml) y devuelve su entity_id. */
+  saveScene(config: SceneConfig): Promise<string>;
   /** Servicios notify.* disponibles (p. ej. notify.mobile_app_celular). */
   listNotifyServices(): Promise<string[]>;
   // ----- Dashboards (Lovelace) -----
@@ -116,6 +133,8 @@ export interface HaClient {
 export function canDelete(entry: EntityRegistryEntry | undefined): boolean {
   if (!entry) return false;
   if (entry.platform === 'automation' && entry.unique_id) return true;
+  if (isEditableScene(entry)) return true;
+  if (entry.platform === 'consus_ac' && entry.unique_id) return true; // aire por infrarrojo (ver irClimate.ts)
   if ((HELPER_DOMAINS as readonly string[]).includes(entry.platform) && entry.unique_id) return true;
   return (FLOW_HANDLERS as readonly string[]).includes(entry.platform) && !!entry.config_entry_id;
 }

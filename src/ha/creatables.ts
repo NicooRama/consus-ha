@@ -1,3 +1,4 @@
+import { createIrClimate, emptySetup, type IrSetup } from './irClimate';
 import type { HaClient, HassEntities } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -13,6 +14,8 @@ export type FieldDef = { key: string; label: string; help?: string; showIf?: (v:
   | { kind: 'duration' }
   | { kind: 'template'; placeholder: string; examples: Array<{ label: string; template: string }> }
   | { kind: 'entities'; domainKey: string }
+  | { kind: 'scene' }
+  | { kind: 'ir_climate' }
 );
 
 export interface Creatable {
@@ -72,6 +75,51 @@ const GROUP_TYPES = [
 ];
 
 export const CREATABLES: Creatable[] = [
+  {
+    id: 'scene',
+    group: 'Utilidades',
+    title: 'Escena',
+    description: 'Guardá cómo querés que queden las luces y los dispositivos, y aplicalo con un toque.',
+    examples: 'Living rojo · Cena · Modo cine',
+    icon: 'mdi:palette',
+    iconSuggestions: ['mdi:palette', 'mdi:lightbulb-group', 'mdi:movie-open', 'mdi:silverware-fork-knife', 'mdi:weather-night', 'mdi:party-popper', 'mdi:sofa'],
+    defaults: { entities: {} },
+    fields: [{ key: 'entities', label: 'Dispositivos', kind: 'scene' }],
+    resultDomain: () => 'scene',
+    validate: (v) => (Object.keys(v.entities).length === 0 ? 'Agregá al menos un dispositivo.' : null),
+    preview: () => ({ state: 'unknown', attributes: {} }),
+    iconOnCreate: true,
+    create: (c, name, icon, v) => c.saveScene({ name, ...withIcon(icon), entities: v.entities }),
+  },
+  {
+    id: 'ir_climate',
+    group: 'Controles',
+    title: 'Aire acondicionado (Broadlink)',
+    description: 'Controlá un aire por infrarrojo: modo, temperatura, ventilador y oscilación, con los códigos de tu modelo.',
+    examples: 'Aire del living · Aire del dormitorio',
+    icon: 'mdi:air-conditioner',
+    iconSuggestions: ['mdi:air-conditioner', 'mdi:snowflake', 'mdi:thermostat', 'mdi:fan', 'mdi:sofa', 'mdi:bed'],
+    defaults: { setup: emptySetup() },
+    fields: [{ key: 'setup', label: 'Aire', kind: 'ir_climate' }],
+    resultDomain: () => 'climate',
+    validate: (v) => {
+      const s = v.setup as IrSetup;
+      if (!s.remote) return 'Elegí el Broadlink.';
+      if (!s.file) return 'Elegí tu modelo o aprendé los códigos de tu control.';
+      if (!s.modes.length) return 'Elegí al menos un modo.';
+      return null;
+    },
+    preview: (v) => {
+      const s = v.setup as IrSetup;
+      const f = s.file;
+      return {
+        state: s.modes.includes('cool') ? 'cool' : (s.modes[0] ?? 'off'),
+        attributes: { temperature: f ? Math.min(f.maxTemperature, Math.max(f.minTemperature, 24)) : 24, hvac_modes: ['off', ...s.modes] },
+      };
+    },
+    iconOnCreate: true,
+    create: (c, name, icon, v) => createIrClimate(c, name, icon, v.setup as IrSetup),
+  },
   {
     id: 'input_boolean',
     group: 'Controles',

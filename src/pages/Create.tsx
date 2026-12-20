@@ -3,6 +3,8 @@ import { AreaSelect } from '../components/AreaSelect';
 import { EntityPicker } from '../components/EntityPicker';
 import { Icon } from '../components/Icon';
 import { IconPicker } from '../components/IconPicker';
+import { SceneEditor } from '../components/SceneEditor';
+import { IrClimateSetup } from '../components/IrClimateSetup';
 import { Tile } from '../components/Tile';
 import { Button, cx, FieldLabel, Segmented, Spinner, Switch } from '../components/ui';
 import { CREATABLES, type Creatable, type FieldDef, type Values } from '../ha/creatables';
@@ -41,7 +43,7 @@ export function CreatePage({ initialType }: { initialType?: string }) {
         <section key={g.id}>
           <h2 className="text-lg font-semibold">{g.title}</h2>
           <p className="mb-4 text-sm text-muted">{g.subtitle}</p>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
             {CREATABLES.filter((c) => c.group === g.id).map((c) => (
               <button
                 key={c.id}
@@ -64,7 +66,7 @@ export function CreatePage({ initialType }: { initialType?: string }) {
       <section>
         <h2 className="text-lg font-semibold">Más</h2>
         <p className="mb-4 text-sm text-muted">Otras cosas que podés armar.</p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
           {[
             { to: '/automations/new', icon: 'mdi:robot', title: 'Automatización', description: 'Que la casa reaccione sola: cuando pase algo, si se cumple una condición, hacé esto.', examples: 'Luces con movimiento · Aviso de puerta abierta' },
             { to: '/dashboards', icon: 'mdi:view-dashboard', title: 'Panel', description: 'Un dashboard con las tarjetas que quieras, también visible en Home Assistant.', examples: 'Tablet de la cocina · Seguridad · Energía' },
@@ -166,7 +168,7 @@ function Configure({ type, onBack, onCreated }: { type: Creatable; onBack: () =>
   };
 
   return (
-    <div>
+    <div className="max-w-6xl">
       <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
         <Icon name="mdi:arrow-left" size={18} /> Tipos de entidad
       </button>
@@ -321,6 +323,10 @@ function FieldInput({ field: f, values, set, live }: { field: FieldDef; values: 
       return <DurationInput label={f.label} value={v as string} onChange={(nv) => set(f.key, nv)} />;
     case 'template':
       return <TemplateEditor field={f} value={v ?? ''} onChange={(nv) => set(f.key, nv)} live={live} />;
+    case 'scene':
+      return <SceneEditor value={v} onChange={(nv) => set(f.key, nv)} />;
+    case 'ir_climate':
+      return <IrClimateSetup value={v} onChange={(nv) => set(f.key, nv)} />;
     case 'entities': {
       const selected = (v as string[]) ?? [];
       const domain = values[f.domainKey] as string;

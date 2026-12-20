@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createDemoClient } from './ha/demoClient';
+import { withIrClimates } from './ha/irClimate';
 import { connectToHomeAssistant, errorMessage } from './ha/realClient';
 import type { Area, Device, EntityRegistryEntry, HaClient, HassEntities } from './ha/types';
 
@@ -63,10 +64,11 @@ let unsubscribers: Array<() => void> = [];
 let toastSeq = 0;
 
 export const useHa = create<HaState>((set, get) => {
-  const attach = (client: HaClient) => {
+  const attach = (rawClient: HaClient) => {
+    const client = withIrClimates(rawClient);
     unsubscribers.forEach((u) => u());
     const prev = get().client;
-    if (prev && prev !== client) prev.close();
+    if (prev) prev.close();
     set({ client, entities: {}, areas: [], registry: {}, devices: {} });
     unsubscribers = [
       client.subscribeEntities((entities) => set({ entities, status: 'ready', error: null })),
@@ -178,13 +180,13 @@ export function areaIdOf(
 export async function runService(
   domain: string,
   service: string,
-  entityId: string | string[],
+  entityId: string | string[] | null,
   data?: Record<string, unknown>,
 ): Promise<boolean> {
   const { client, toast } = useHa.getState();
   if (!client) return false;
   try {
-    await client.callService(domain, service, data, { entity_id: entityId });
+    await client.callService(domain, service, data, entityId == null ? undefined : { entity_id: entityId });
     return true;
   } catch (e) {
     toast(errorMessage(e), 'error');

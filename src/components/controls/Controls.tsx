@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { domainOf, isActive, isUnavailable, tileColor } from '../../ha/domains';
 import type { HassEntity } from '../../ha/types';
-import { formatDuration, formatNumber, formatState, HVAC_ACTION_LABELS, HVAC_LABELS, numericState, timeAgo } from '../../lib/format';
+import { FAN_MODE_LABELS, formatDuration, formatNumber, formatState, HVAC_ACTION_LABELS, HVAC_LABELS, modeLabel, numericState, SWING_MODE_LABELS, timeAgo } from '../../lib/format';
 import { navigate } from '../../lib/router';
 import { runService, useHa } from '../../store';
 import { Icon } from '../Icon';
+import { IrRelearn } from '../IrRelearn';
 import { History } from '../Sparkline';
 import { Button, cx, Slider } from '../ui';
 
@@ -255,6 +256,7 @@ const HVAC_ICONS: Record<string, string> = {
   heat_cool: 'mdi:sun-snowflake-variant',
   dry: 'mdi:water-percent',
   fan_only: 'mdi:fan',
+  fan: 'mdi:fan',
 };
 
 function ClimateControls({ e, call }: { e: HassEntity; call: Call }) {
@@ -320,6 +322,48 @@ function ClimateControls({ e, call }: { e: HassEntity; call: Call }) {
           ))}
         </div>
       )}
+      {(a.fan_modes?.length ?? 0) > 0 && (
+        <ModeChips label="Ventilador" icon="mdi:fan" options={a.fan_modes} value={a.fan_mode} labels={FAN_MODE_LABELS} disabled={e.state === 'off'} onPick={(m) => void call('set_fan_mode', { fan_mode: m })} />
+      )}
+      {(a.swing_modes?.length ?? 0) > 0 && (
+        <ModeChips label="Oscilación" icon="mdi:arrow-oscillating" options={a.swing_modes} value={a.swing_mode} labels={SWING_MODE_LABELS} disabled={e.state === 'off'} onPick={(m) => void call('set_swing_mode', { swing_mode: m })} />
+      )}
+      {a.ir_remote_off && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-3 text-sm">
+          <Icon name="mdi:alert-outline" size={20} className="shrink-0 text-amber-400" />
+          <p className="flex-1">El Broadlink está apagado en Home Assistant y no manda nada.</p>
+          <Button size="sm" onClick={() => void runService('remote', 'turn_on', a.ir_remote)}>Encenderlo</Button>
+        </div>
+      )}
+      {a.ir_remote && (
+        <p className="flex items-center gap-2 text-xs text-faint">
+          <Icon name="mdi:remote" size={16} />
+          Por infrarrojo{a.ir_manufacturer ? ` · ${a.ir_manufacturer}` : ''}. El aire no informa su estado: si lo cambiás con el control remoto, la app no se entera.
+        </p>
+      )}
+      {a.ir_device && <IrRelearn key={e.entity_id} e={e} />}
+    </div>
+  );
+}
+
+function ModeChips({ label, icon, options, value, labels, disabled, onPick }: { label: string; icon: string; options: string[]; value?: string; labels: Record<string, string>; disabled?: boolean; onPick: (m: string) => void }) {
+  return (
+    <div>
+      <p className="mb-2 flex items-center gap-1.5 text-sm text-muted">
+        <Icon name={icon} size={16} /> {label}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {options.map((m) => (
+          <button
+            key={m}
+            disabled={disabled}
+            onClick={() => onPick(m)}
+            className={cx('rounded-full border px-3.5 py-1.5 text-sm transition disabled:opacity-40', value === m ? 'border-accent bg-accent/12 text-fg' : 'border-line bg-surface-2 text-muted hover:text-fg')}
+          >
+            {modeLabel(labels, m)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

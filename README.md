@@ -11,6 +11,7 @@ Una interfaz alternativa para **Home Assistant**, pensada para que controlar la 
   - grupos de luces, enchufes, persianas, ventiladores o sensores.
 - **Automatizaciones**: editor visual en tres bloques (*Cuando… / Solo si… / Entonces…*) que combina cualquier cantidad de entidades. Cada paso se lee como una frase en español y hay un resumen de toda la automatización. Incluye recetas que se completan solas con tus dispositivos, vista YAML, "Probar ahora" y la opción de activar o desactivar cada una. Las automatizaciones hechas en Home Assistant se pueden editar acá: lo que el editor no entiende se conserva tal cual.
 - **Paneles**: alta, edición y baja de dashboards de Home Assistant (Lovelace). Se ven todos los paneles de HA, incluidos los de YAML en modo lectura. El modo edición permite manejar vistas, secciones y tarjetas (dispositivos, lista, vistazo, título, texto con plantillas, gráfico e indicador). Los cambios se guardan en Home Assistant, así que también se ven allá. Un panel nuevo puede arrancar con una sección por habitación.
+- **Spotify** (POC): tus playlists, playlists y canciones escuchadas recientemente, y un reproductor para pausar, reanudar, saltar, elegir dispositivo y reproducir playlists o canciones. Habla directo con la Web API de Spotify (no pasa por Home Assistant).
 - **Entidades**: búsqueda y filtros por tipo, por habitación o por "Creadas por mí".
 - Tema oscuro, claro o el del sistema. Funciona bien en el celular y en la compu.
 
@@ -24,9 +25,9 @@ npm run dev        # http://localhost:5180
 Para entrar, poné la URL de Home Assistant y un **token de larga duración**. Se crea en *Perfil → Seguridad → Tokens de acceso de larga duración*.
 Si querés probar sin Home Assistant, usá **"Probar con una casa de demostración"**.
 
-### CORS (para sensores calculados, grupos y automatizaciones)
+### CORS (para sensores calculados, grupos, escenas y automatizaciones)
 
-Casi todo va por WebSocket. Los sensores calculados, los grupos y el guardado de automatizaciones usan la API REST de Home Assistant, y para eso Home Assistant tiene que permitir el origen de la app. Tenés dos opciones:
+Casi todo va por WebSocket. Los sensores calculados, los grupos, las escenas y el guardado de automatizaciones usan la API REST de Home Assistant, y para eso Home Assistant tiene que permitir el origen de la app. Tenés dos opciones:
 
 1. Agregarlo en `configuration.yaml` y reiniciar:
    ```yaml
@@ -37,6 +38,28 @@ Casi todo va por WebSocket. Los sensores calculados, los grupos y el guardado de
 2. O usar el proxy del dev server: copiá `.env.example` a `.env.local`, definí `HA_URL` y en el login poné `http://localhost:5180` como dirección.
 
 > Si la app se sirve por HTTPS, Home Assistant también tiene que estar en HTTPS, porque el navegador bloquea el contenido mixto.
+
+### Spotify
+
+1. Creá una app en [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) con **Web API**.
+2. Agregá como **Redirect URI** `http://127.0.0.1:5180/spotify-callback` (Spotify no acepta `localhost`; por eso el dev server escucha en 127.0.0.1 y la app hay que abrirla con esa dirección).
+3. Si la app está en el plan Personal, sumá tu cuenta en **User Management**.
+4. Pegá el **Client ID** en la sección Spotify (o definí `VITE_SPOTIFY_CLIENT_ID` en `.env.local`) y tocá *Conectar con Spotify*.
+
+El login usa PKCE, así que no hace falta el client secret ni un backend. Controlar la reproducción requiere Spotify Premium y un dispositivo con Spotify abierto.
+
+## Deploy con Docker
+
+```bash
+echo "HA_URL=http://192.168.1.10:8123" > .env   # IP de Home Assistant vista desde el server
+docker compose up -d --build
+```
+
+Queda en `http://<ip-del-server>:8125`, accesible desde la red local. nginx sirve la app y hace de proxy de `/api` (REST y WebSocket) hacia `HA_URL`, así que en el login se usa la misma dirección de la app y no hace falta configurar CORS. Usá la IP de Home Assistant: `homeassistant.local` (mDNS) normalmente no resuelve dentro de un contenedor.
+
+Opcional: `VITE_SPOTIFY_CLIENT_ID` en el mismo `.env` lo deja embebido en el build.
+
+> **Spotify por la red local**: Spotify solo acepta redirect URIs HTTPS (o 127.0.0.1), y el navegador no habilita el cifrado que usa el login (PKCE) en `http://192.168.x.x`. Para usar Spotify desde otros equipos poné la app detrás de HTTPS (reverse proxy con certificado, Tailscale, Cloudflare Tunnel…) y registrá `https://<tu-dominio>/spotify-callback`. El resto de la app funciona por HTTP sin problema.
 
 ## Estructura
 
@@ -50,8 +73,9 @@ src/
     creatables.ts  tipos de entidad que se pueden crear (campos, validación, preview, payload)
     automation.ts  modelo del editor de automatizaciones: HA ⇄ borrador, frases, recetas, YAML
     lovelace.ts    dashboards: tipos, secciones, catálogo de tarjetas, panel por habitaciones
+  spotify/       auth.ts (PKCE + tokens), api.ts (Web API), store.ts (estado del reproductor)
   components/    Tile, EntitySheet, controls/, automation/, lovelace/, IconPicker, AreaSelect, EntityPicker, ui
-  pages/         Home, Dashboards, DashboardView, Automations, AutomationEditor, Entities, Create, Settings, Login
+  pages/         Home, Dashboards, DashboardView, Automations, AutomationEditor, Entities, Create, Settings, Spotify, Login
   store.ts       estado global (zustand)
 ```
 

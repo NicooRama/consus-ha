@@ -37,7 +37,7 @@ export function AutomationsPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-faint">Empezá con una receta</h2>
-        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:px-0 xl:grid-cols-5">
+        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] md:px-0">
           {RECIPES.map((r) => (
             <button
               key={r.id}
@@ -66,7 +66,7 @@ export function AutomationsPage() {
             Elegí una receta de arriba o armá una desde cero.
           </EmptyState>
         ) : (
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid gap-3 md:grid-cols-[repeat(auto-fill,minmax(440px,1fr))]">
             {shown.map((a) => (
               <AutomationRow key={a.entity_id} a={a} />
             ))}

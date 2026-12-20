@@ -4,7 +4,8 @@
  * y viceversa. Las tarjetas que no sabemos editar se conservan intactas.
  */
 import { slugify } from '../lib/format';
-import { domainOf, entityName, HOME_DOMAINS } from './domains';
+import { colorName, isRgb, type Rgb } from '../lib/color';
+import { domainOf, entityName, HOME_DOMAINS, type TapOverride } from './domains';
 import type { Area, Device, EntityRegistryEntry, HassEntities } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -155,3 +156,139 @@ export const EDITABLE_CARD_TYPES = new Set(CARD_KINDS.map((k) => k.type));
 export function cardLabel(card: LCard): string {
   return CARD_KINDS.find((k) => k.type === card.type)?.title ?? card.type.replace(/^custom:/, '');
 }
+
+// ---------------------------------------------------------------------------
+// Acción al tocar (tap_action, mismo formato que Home Assistant)
+// ---------------------------------------------------------------------------
+
+/** Cómo se edita el tap_action desde la app. 'custom' = otro configurado en HA (se conserva tal cual). */
+export type TapKind = 'default' | 'toggle' | 'color' | 'scene' | 'custom';
+
+const tapService = (t: Raw): string => String(t.perform_action ?? t.service ?? '');
+
+export function tapKind(card: LCard): TapKind {
+  const t = card.tap_action;
+  if (!t || typeof t !== 'object') return 'default';
+  if (t.action === 'more-info') return 'default';
+  if (t.action === 'toggle') return 'toggle';
+  if (t.action === 'perform-action' || t.action === 'call-service') {
+    const svc = tapService(t);
+    if (svc === 'light.turn_on' && isRgb(t.data?.rgb_color ?? t.service_data?.rgb_color)) return 'color';
+    if (svc === 'scene.turn_on') return 'scene';
+  }
+  return 'custom';
+}
+
+export const colorTap = (entityId: string, rgb: Rgb, brightnessPct?: number | null): Raw => ({
+  action: 'perform-action',
+  perform_action: 'light.turn_on',
+  target: { entity_id: entityId },
+  data: { rgb_color: rgb, ...(brightnessPct ? { brightness_pct: brightnessPct } : {}) },
+});
+
+export const sceneTap = (sceneId: string): Raw => ({
+  action: 'perform-action',
+  perform_action: 'scene.turn_on',
+  target: { entity_id: sceneId },
+});
+
+/** Traduce el tap_action de la tarjeta a lo que hace la app. undefined = acción principal por defecto. */
+export function tapActionOf(card: LCard): TapOverride | undefined {
+  const t = card.tap_action;
+  if (!t || typeof t !== 'object') return undefined;
+  switch (t.action) {
+    case 'more-info':
+      return 'more-info';
+    case 'none':
+      return 'none';
+    case 'toggle':
+      return card.entity ? { domain: 'homeassistant', service: 'toggle', target: card.entity, label: 'Encender/apagar' } : undefined;
+    case 'perform-action':
+    case 'call-service': {
+      const [domain, service] = tapService(t).split('.');
+      if (!domain || !service) return undefined;
+      const data: Raw = { ...(t.service_data ?? {}), ...(t.data ?? {}) };
+      const target = t.target?.entity_id ?? data.entity_id ?? null;
+      delete data.entity_id;
+      const rgb = data.rgb_color;
+      const label =
+        domain === 'light' && service === 'turn_on' && isRgb(rgb)
+          ? `Poner en ${(colorName(rgb) ?? 'color').toLowerCase()}`
+          : domain === 'scene' && service === 'turn_on'
+            ? 'Activar la escena'
+            : `Ejecutar ${domain}.${service}`;
+      return { domain, service, data, target, label };
+    }
+    default:
+      // navigate, url, assist…: no aplican a la app; se usa la acción principal.
+      return undefined;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Grilla de la vista "sections" (mismas reglas que Home Assistant)
+// ---------------------------------------------------------------------------
+
+/** Cada sección tiene una grilla de 12 columnas por columna de la vista; las filas miden 56px con 8px de separación. */
+export const GRID_COLUMNS = 12;
+export const ROW_HEIGHT = 56;
+export const ROW_GAP = 8;
+
+export interface GridSize {
+  /** Columnas de la grilla de la sección (de 12 por columna de vista), o 'full'. */
+  columns: number | 'full';
+  /** Filas de 56px, o 'auto' (alto según el contenido). */
+  rows: number | 'auto';
+}
+
+const featuresInline = (card: LCard) => card.features_position === 'inline';
+
+/** Tamaño por defecto de cada tipo de tarjeta, igual que getGridOptions() en el frontend de HA. */
+function defaultGridSize(card: LCard): GridSize {
+  switch (card.type) {
+    case 'tile': {
+      const features = Array.isArray(card.features) ? card.features.length : 0;
+      const base = card.vertical ? 2 : 1;
+      return { columns: 6, rows: base + (featuresInline(card) ? 0 : features) };
+    }
+    case 'button':
+      return { columns: 6, rows: 2 };
+    case 'entity':
+    case 'sensor':
+      return { columns: 6, rows: 2 };
+    case 'gauge':
+      return { columns: 6, rows: 4 };
+    case 'light':
+      return { columns: 6, rows: 4 };
+    default:
+      return { columns: 'full', rows: 'auto' };
+  }
+}
+
+/** Tamaño efectivo de una tarjeta: grid_options, o layout_options (formato viejo de 4 columnas), o el default. */
+export function cardGridSize(card: LCard): GridSize {
+  const size = defaultGridSize(card);
+  const go = card.grid_options as Raw | undefined;
+  const lo = card.layout_options as Raw | undefined;
+  if (go) {
+    if (go.columns === 'full' || typeof go.columns === 'number') size.columns = go.columns;
+    if (go.rows === 'auto' || typeof go.rows === 'number') size.rows = go.rows;
+  } else if (lo) {
+    if (lo.grid_columns === 'full') size.columns = 'full';
+    else if (typeof lo.grid_columns === 'number') size.columns = lo.grid_columns * 3;
+    if (lo.grid_rows === 'auto' || typeof lo.grid_rows === 'number') size.rows = lo.grid_rows;
+  }
+  return size;
+}
+
+/** Alto en px de una tarjeta de N filas. */
+export const rowsHeight = (rows: number) => rows * ROW_HEIGHT + (rows - 1) * ROW_GAP;
+
+/** Columnas que usa una vista "sections": como HA, nunca más que la suma de los column_span (+1 en edición). */
+export function sectionsColumnLimit(view: LView, sections: LSection[], editing = false): number {
+  const spans = sections.reduce((acc, s) => acc + Math.max(1, Number(s.column_span ?? 1)), 0) + (editing ? 1 : 0);
+  return Math.max(1, Math.min(Number(view.max_columns ?? 4), spans));
+}
+
+/** Ancho máximo de la vista: N columnas de 500px con 32px de separación (igual que HA). */
+export const sectionsMaxWidth = (columns: number) => columns * 500 + (columns - 1) * 32;

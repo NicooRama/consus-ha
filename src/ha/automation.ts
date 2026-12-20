@@ -76,7 +76,7 @@ export function durationToSeconds(d: unknown): number | undefined {
   if (typeof d === 'string') return parseDuration(d);
   if (typeof d === 'object') {
     const o = d as Raw;
-    return (o.days ?? 0) * 86400 + (o.hours ?? 0) * 3600 + (o.minutes ?? 0) * 60 + (o.seconds ?? 0);
+    return (o.days ?? 0) * 86400 + (o.hours ?? 0) * 3600 + (o.minutes ?? 0) * 60 + (o.seconds ?? 0) + (o.milliseconds ?? 0) / 1000;
   }
   return undefined;
 }

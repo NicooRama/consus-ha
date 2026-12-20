@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { isNumericEntity } from '../../ha/automation';
-import { CARD_KINDS, EDITABLE_CARD_TYPES, type LCard } from '../../ha/lovelace';
+import { CARD_KINDS, cardGridSize, EDITABLE_CARD_TYPES, rowsHeight, type LCard } from '../../ha/lovelace';
 import { EntityPicker } from '../EntityPicker';
 import { Icon } from '../Icon';
 import { IconPicker } from '../IconPicker';
 import { Button, FieldLabel, IconButton, Segmented, Sheet } from '../ui';
 import { LovelaceCard } from './LovelaceCard';
+import { retargetTap, TapActionEditor, tapValid } from './TapActionEditor';
+import { TileOptionsEditor } from './TileOptionsEditor';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -25,7 +27,7 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
     if (!draft) return false;
     switch (draft.type) {
       case 'tile':
-        return isNew ? multi.length > 0 : !!draft.entity;
+        return isNew ? multi.length > 0 : !!draft.entity && tapValid(draft);
       case 'gauge':
         return !!draft.entity;
       case 'heading':
@@ -90,14 +92,14 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
             {draft.type === 'tile' &&
               (isNew ? (
                 <div>
-                  <FieldLabel help={`${multi.length} elegida${multi.length === 1 ? '' : 's'}: se agrega una tarjeta por cada una.`}>Dispositivos</FieldLabel>
+                  <FieldLabel help={`${multi.length} elegida${multi.length === 1 ? '' : 's'}: se agrega una tarjeta por cada una. Después podés editar cada tarjeta para elegir qué hace al tocarla (por ejemplo, poner las luces de un color).`}>Dispositivos</FieldLabel>
                   <EntityPicker selected={multi} onToggle={(id) => setMulti((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]))} />
                 </div>
               ) : (
                 <>
                   <div>
                     <FieldLabel>Entidad</FieldLabel>
-                    <EntityPicker multiple={false} selected={[draft.entity]} onToggle={(id) => set({ entity: id })} maxHeight="max-h-48" />
+                    <EntityPicker multiple={false} selected={[draft.entity]} onToggle={(id) => set({ entity: id, tap_action: retargetTap(draft, id) })} maxHeight="max-h-48" />
                   </div>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Nombre en esta tarjeta (opcional)</span>
@@ -107,6 +109,8 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
                     <FieldLabel>Ícono en esta tarjeta</FieldLabel>
                     <IconPicker value={draft.icon ?? null} onChange={(icon) => set({ icon: icon ?? undefined })} />
                   </div>
+                  <TileOptionsEditor card={draft} onChange={set} />
+                  <TapActionEditor card={draft} onChange={(tap) => set({ tap_action: tap })} />
                 </>
               ))}
 
@@ -189,7 +193,7 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
             {!(isNew && draft.type === 'tile') && valid && (
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Vista previa</p>
-                <div className={draft.type === 'tile' ? 'max-w-[220px]' : ''}>
+                <div style={previewStyle(draft)}>
                   <LovelaceCard card={draft} />
                 </div>
               </div>
@@ -209,4 +213,12 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
       )}
     </Sheet>
   );
+}
+
+/** Tamaño aproximado que tendrá la tarjeta en una columna de panel (500px, grilla de 12). */
+function previewStyle(card: LCard): React.CSSProperties | undefined {
+  if (card.type !== 'tile') return undefined;
+  const size = cardGridSize(card);
+  const cols = size.columns === 'full' ? 12 : Math.min(12, size.columns);
+  return { width: Math.round((cols / 12) * 500), maxWidth: '100%', height: size.rows === 'auto' ? undefined : rowsHeight(size.rows) };
 }

@@ -22,6 +22,8 @@ import {
   type HaClient,
   type HelperDomain,
   type HistoryPoint,
+  isEditableScene,
+  type SceneConfig,
   type Registries,
   type TemplateResult,
 } from './types';
@@ -217,6 +219,15 @@ class RealClient implements HaClient {
     await this.ws({ type: 'config/entity_registry/update', entity_id: entityId, ...changes });
   }
 
+  async getEntityOptions(entityId: string) {
+    try {
+      const entry = await this.ws<{ options?: Record<string, unknown> }>({ type: 'config/entity_registry/get', entity_id: entityId });
+      return entry.options ?? {};
+    } catch {
+      return null;
+    }
+  }
+
   async getAutomationConfig(entityId: string) {
     try {
       const res = await this.ws<{ config: AutomationConfig }>({ type: 'automation/config', entity_id: entityId });
@@ -236,6 +247,16 @@ class RealClient implements HaClient {
 
   async deleteAutomation(configId: string) {
     await this.rest('DELETE', `/api/config/automation/config/${encodeURIComponent(configId)}`);
+  }
+
+  async saveScene(config: SceneConfig) {
+    const id = config.id ?? String(Date.now());
+    await this.rest('POST', `/api/config/scene/config/${encodeURIComponent(id)}`, { ...config, id });
+    const entityId = await this.findEntity((e) => e.platform === 'homeassistant' && e.unique_id === id && e.entity_id.startsWith('scene.'));
+    if (!entityId) {
+      throw new Error('La escena se guardó, pero Home Assistant no la cargó. Revisá que configuration.yaml tenga "scene: !include scenes.yaml".');
+    }
+    return entityId;
   }
 
   async listDashboards() {
@@ -276,6 +297,10 @@ class RealClient implements HaClient {
 
   async deleteEntity(entry: EntityRegistryEntry) {
     if (entry.platform === 'automation' && entry.unique_id) return this.deleteAutomation(entry.unique_id);
+    if (isEditableScene(entry)) {
+      await this.rest('DELETE', `/api/config/scene/config/${encodeURIComponent(entry.unique_id!)}`);
+      return;
+    }
     if ((HELPER_DOMAINS as readonly string[]).includes(entry.platform) && entry.unique_id) {
       await this.ws({ type: `${entry.platform}/delete`, [`${entry.platform}_id`]: entry.unique_id });
     } else if ((FLOW_HANDLERS as readonly string[]).includes(entry.platform) && entry.config_entry_id) {

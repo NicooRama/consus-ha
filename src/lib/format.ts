@@ -50,7 +50,50 @@ export const HVAC_LABELS: Record<string, string> = {
   heat_cool: 'Calor/frío',
   dry: 'Seco',
   fan_only: 'Ventilación',
+  fan: 'Ventilación',
 };
+
+export const FAN_MODE_LABELS: Record<string, string> = {
+  auto: 'Auto',
+  quiet: 'Silencioso',
+  silent: 'Silencioso',
+  lowest: 'Mínima',
+  low: 'Baja',
+  min: 'Mínima',
+  mid: 'Media',
+  med: 'Media',
+  middle: 'Media',
+  medium: 'Media',
+  high: 'Alta',
+  highest: 'Máxima',
+  max: 'Máxima',
+  maximum: 'Máxima',
+  turbo: 'Turbo',
+  focus: 'Enfocado',
+  diffuse: 'Difuso',
+  on: 'Encendido',
+  off: 'Apagado',
+};
+
+export const SWING_MODE_LABELS: Record<string, string> = {
+  off: 'Fija',
+  on: 'Oscilando',
+  auto: 'Auto',
+  both: 'En ambos sentidos',
+  vertical: 'Vertical',
+  horizontal: 'Horizontal',
+  top: 'Arriba',
+  high: 'Alta',
+  middle: 'Media',
+  medium: 'Media',
+  low: 'Baja',
+  bottom: 'Abajo',
+  swing: 'Oscilando',
+  static: 'Fija',
+};
+
+/** Etiqueta en castellano de un modo de ventilador/oscilación (los archivos usan nombres libres). */
+export const modeLabel = (labels: Record<string, string>, v: string) => labels[v.toLowerCase()] ?? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, ' ');
 
 export const HVAC_ACTION_LABELS: Record<string, string> = {
   heating: 'Calentando',
@@ -71,6 +114,9 @@ export function formatState(e: HassEntity): string {
   const d = domainOf(e.entity_id);
   const a = e.attributes;
   if (e.state === 'unavailable') return 'No disponible';
+  // Escenas y botones no tienen estado: "unknown" sólo significa que nunca se usaron.
+  if (e.state === 'unknown' && d === 'scene') return 'Sin usar todavía';
+  if (e.state === 'unknown' && (d === 'button' || d === 'input_button')) return 'Sin usar todavía';
   if (e.state === 'unknown') return 'Desconocido';
   switch (d) {
     case 'light':

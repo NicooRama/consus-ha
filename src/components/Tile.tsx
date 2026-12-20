@@ -1,10 +1,14 @@
 import { memo, useState, type CSSProperties } from 'react';
-import { domainOf, entityIcon, entityName, isActive, isUnavailable, primaryAction, tileColor } from '../ha/domains';
+import { domainOf, entityIcon, entityName, isActive, isUnavailable, primaryAction, tileColor, type TapOverride } from '../ha/domains';
 import type { EntityRegistryEntry, HassEntity } from '../ha/types';
+import { isRgb, rgbToHex } from '../lib/color';
 import { formatState } from '../lib/format';
 import { runService, useHa } from '../store';
 import { Icon } from './Icon';
 import { cx, Spinner, useLongPress } from './ui';
+
+/** Dominios sin estado propio: "unknown" es normal (nunca se usaron), no se muestran apagados. */
+const STATELESS = new Set(['scene', 'button', 'input_button']);
 
 interface TileProps {
   entity: HassEntity;
@@ -14,6 +18,8 @@ interface TileProps {
   /** Overrides de tarjetas de dashboards. */
   name?: string;
   icon?: string;
+  /** Acción al tocar configurada en la tarjeta (tap_action). Sin definir = acción principal. */
+  tap?: TapOverride;
 }
 
 /**
@@ -21,21 +27,22 @@ interface TileProps {
  * - Tocar: acción principal (encender, abrir, activar…) o abrir el detalle si no tiene.
  * - Mantener presionado / clic derecho / botón ⋯: abrir el detalle.
  */
-export const Tile = memo(function Tile({ entity, reg, preview, name: nameOverride, icon: iconOverride }: TileProps) {
+export const Tile = memo(function Tile({ entity, reg, preview, name: nameOverride, icon: iconOverride, tap }: TileProps) {
   const openEntity = useHa((s) => s.openEntity);
   const [busy, setBusy] = useState(false);
   const id = entity.entity_id;
   const domain = domainOf(id);
   const active = isActive(entity);
-  const action = primaryAction(entity);
+  const action = tap === undefined ? primaryAction(entity) : typeof tap === 'object' ? tap : null;
+  const tapColor = typeof tap === 'object' && isRgb(tap.data?.rgb_color) ? rgbToHex(tap.data.rgb_color) : null;
   const open = () => !preview && openEntity(id);
   const longPress = useLongPress(open);
 
   const onClick = async () => {
     if (preview || longPress.consumed()) return;
-    if (!action) return open();
+    if (!action) return tap === 'none' ? undefined : open();
     setBusy(true);
-    await runService(action.domain, action.service, id, action.data);
+    await runService(action.domain, action.service, action.target === undefined ? id : action.target, action.data);
     setBusy(false);
   };
 
@@ -58,7 +65,7 @@ export const Tile = memo(function Tile({ entity, reg, preview, name: nameOverrid
     <div
       className="tile group relative h-[116px] rounded-[22px]"
       data-active={active}
-      data-unavailable={isUnavailable(entity) && !preview}
+      data-unavailable={isUnavailable(entity) && !preview && !(entity.state === 'unknown' && STATELESS.has(domain))}
       style={{ '--tile': tileColor(entity) } as CSSProperties}
     >
       <button
@@ -73,8 +80,15 @@ export const Tile = memo(function Tile({ entity, reg, preview, name: nameOverrid
         aria-label={`${name}: ${state}${action ? `. Tocar para ${action.label.toLowerCase()}` : ''}`}
         tabIndex={preview ? -1 : 0}
       >
-        <span className="tile-icon grid h-10 w-10 place-items-center rounded-2xl">
+        <span className="tile-icon relative grid h-10 w-10 place-items-center rounded-2xl">
           {busy ? <Spinner size={20} /> : <Icon name={iconOverride || entityIcon(entity, reg)} size={22} />}
+          {tapColor && (
+            <span
+              className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-surface"
+              style={{ background: tapColor }}
+              title={action?.label}
+            />
+          )}
         </span>
         <span className="block min-w-0">
           <span className={cx('block truncate', isMeasurement ? 'text-xs text-muted' : 'text-[15px] font-medium leading-tight')}>{name}</span>

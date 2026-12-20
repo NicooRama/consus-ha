@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CardEditor } from '../components/lovelace/CardEditor';
 import { LovelaceCard } from '../components/lovelace/LovelaceCard';
+import { SectionsView } from '../components/lovelace/SectionsView';
 import { Icon } from '../components/Icon';
 import { Button, cx, EmptyState, IconButton, Spinner } from '../components/ui';
 import {
   cardLabel,
   generateFromAreas,
-  isSmallCard,
   keyToUrlPath,
   newSection,
   newView,
+  sectionsColumnLimit,
+  sectionsMaxWidth,
   viewSections,
   withSections,
   type Dashboard,
@@ -92,7 +94,7 @@ export function DashboardViewPage({ dashKey, startEditing }: { dashKey: string; 
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto space-y-6" style={{ maxWidth: pageMaxWidth(view, !!draft) }}>
       <button onClick={() => navigate('/dashboards')} className="inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
         <Icon name="mdi:arrow-left" size={18} /> Paneles
       </button>
@@ -220,11 +222,6 @@ function ViewTabs({ views, index, editing, onSelect, onAdd, onRename, onRemove }
 
 // ---------- visualización ----------
 
-function sectionGridCols(view: LView) {
-  const max = view.max_columns ?? 4;
-  return max >= 4 ? 'md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4' : max === 3 ? 'md:grid-cols-2 xl:grid-cols-3' : max === 2 ? 'md:grid-cols-2' : '';
-}
-
 function ViewRender({ view }: { view: LView }) {
   if (view.type === 'panel') {
     const first = (view.cards ?? [])[0];
@@ -232,27 +229,12 @@ function ViewRender({ view }: { view: LView }) {
   }
   if (view.sections) {
     if (!view.sections.some((s) => s.cards?.length)) return <EmptyState icon="mdi:view-dashboard-outline" title="Vista vacía">Tocá "Editar" para agregar tarjetas.</EmptyState>;
-    return (
-      <div className={cx('grid items-start gap-6', sectionGridCols(view))}>
-        {view.sections.map((s, i) => (
-          <div key={i} className="space-y-3">
-            {s.title && <h3 className="px-1 text-lg font-semibold">{s.title}</h3>}
-            <div className="grid grid-cols-2 gap-3">
-              {(s.cards ?? []).map((c, j) => (
-                <div key={j} className={isSmallCard(c) ? 'col-span-1' : 'col-span-2'}>
-                  <LovelaceCard card={c} />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
+    return <SectionsView view={view} sections={view.sections} renderCard={(c) => <LovelaceCard card={c} />} />;
   }
   const cards = view.cards ?? [];
   if (!cards.length) return <EmptyState icon="mdi:view-dashboard-outline" title="Vista vacía">Tocá "Editar" para agregar tarjetas.</EmptyState>;
   return (
-    <div className="gap-4 md:columns-2 xl:columns-3">
+    <div style={{ columns: "340px 4", columnGap: 16 }}>
       {cards.map((c, i) => (
         <div key={i} className="mb-4 break-inside-avoid">
           <LovelaceCard card={c} />
@@ -289,48 +271,50 @@ function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => v
 
   return (
     <>
-      <div className={cx('grid items-start gap-5', implicit ? '' : sectionGridCols(view))}>
-        {sections.map((s, si) => {
-          const cards = s.cards ?? [];
+      <SectionsView
+        view={view}
+        sections={implicit ? sections.map((sec) => ({ ...sec, column_span: 4 })) : sections}
+        sectionHeader={(si) =>
+          !implicit && (
+            <div className="mb-2 flex items-center gap-1 rounded-xl border border-dashed border-line px-2 py-1">
+              <span className="flex-1 px-1 text-xs font-semibold uppercase tracking-wide text-faint">Sección {si + 1}</span>
+              <IconButton icon="mdi:arrow-left" label="Mover sección antes" onClick={() => moveSection(si, -1)} className="h-8 w-8" disabled={si === 0} />
+              <IconButton icon="mdi:arrow-right" label="Mover sección después" onClick={() => moveSection(si, 1)} className="h-8 w-8" disabled={si === sections.length - 1} />
+              <IconButton icon="mdi:delete-outline" label="Eliminar sección" onClick={() => setSections(sections.filter((_, i) => i !== si))} className="h-8 w-8 hover:text-danger" />
+            </div>
+          )
+        }
+        renderCard={(c, si, ci) => {
+          const cards = sections[si].cards ?? [];
           return (
-            <div key={si} className="space-y-3 rounded-3xl border-2 border-dashed border-line p-3">
-              {!implicit && (
-                <div className="flex items-center gap-1">
-                  <span className="flex-1 px-1 text-xs font-semibold uppercase tracking-wide text-faint">Sección {si + 1}</span>
-                  <IconButton icon="mdi:arrow-left" label="Mover sección antes" onClick={() => moveSection(si, -1)} className="h-8 w-8" disabled={si === 0} />
-                  <IconButton icon="mdi:arrow-right" label="Mover sección después" onClick={() => moveSection(si, 1)} className="h-8 w-8" disabled={si === sections.length - 1} />
-                  <IconButton icon="mdi:delete-outline" label="Eliminar sección" onClick={() => setSections(sections.filter((_, i) => i !== si))} className="h-8 w-8 hover:text-danger" />
-                </div>
-              )}
-              <div className={cx('grid gap-3', implicit ? 'grid-cols-2 md:grid-cols-4' : 'grid-cols-2')}>
-                {cards.map((c, ci) => (
-                  <div key={ci} className={cx('group relative', isSmallCard(c) ? 'col-span-1' : 'col-span-2')}>
-                    <div className="pointer-events-none select-none opacity-90">
-                      <LovelaceCard card={c} />
-                    </div>
-                    <div className="absolute inset-0 flex items-start justify-end gap-1 rounded-[22px] p-1.5 opacity-0 ring-accent/60 transition group-focus-within:opacity-100 group-hover:bg-bg/50 group-hover:opacity-100 group-hover:ring-2 [@media(hover:none)]:opacity-100">
-                      {!isSmallCard(c) && <span className="mr-auto rounded-full bg-surface-3/90 px-2 py-0.5 text-[11px] text-muted backdrop-blur">{cardLabel(c)}</span>}
-                      <ToolBtn icon="mdi:chevron-left" label="Mover antes" onClick={() => moveCard(si, ci, -1)} disabled={ci === 0} />
-                      <ToolBtn icon="mdi:chevron-right" label="Mover después" onClick={() => moveCard(si, ci, 1)} disabled={ci === cards.length - 1} />
-                      <ToolBtn icon="mdi:pencil" label="Editar tarjeta" onClick={() => setEditing({ section: si, card: ci })} />
-                      <ToolBtn icon="mdi:delete" label="Quitar tarjeta" danger onClick={() => setCards(si, cards.filter((_, j) => j !== ci))} />
-                    </div>
-                  </div>
-                ))}
-                <button onClick={() => setEditing({ section: si, card: null })} className="col-span-2 flex h-14 items-center justify-center gap-2 rounded-[22px] border border-dashed border-accent/50 text-sm font-medium text-accent hover:bg-accent/8">
-                  <Icon name="mdi:plus" size={20} /> Agregar tarjeta
-                </button>
+            <div className="group relative h-full">
+              <div className="pointer-events-none h-full select-none opacity-90">
+                <LovelaceCard card={c} />
+              </div>
+              <div className="absolute inset-0 flex flex-wrap items-start justify-end gap-1 rounded-xl p-1 opacity-0 ring-accent/60 transition group-focus-within:opacity-100 group-hover:bg-bg/50 group-hover:opacity-100 group-hover:ring-2 [@media(hover:none)]:opacity-100">
+                <span className="mr-auto rounded-full bg-surface-3/90 px-2 py-0.5 text-[11px] text-muted backdrop-blur">{cardLabel(c)}</span>
+                <ToolBtn icon="mdi:chevron-left" label="Mover antes" onClick={() => moveCard(si, ci, -1)} disabled={ci === 0} />
+                <ToolBtn icon="mdi:chevron-right" label="Mover después" onClick={() => moveCard(si, ci, 1)} disabled={ci === cards.length - 1} />
+                <ToolBtn icon="mdi:pencil" label="Editar tarjeta" onClick={() => setEditing({ section: si, card: ci })} />
+                <ToolBtn icon="mdi:delete" label="Quitar tarjeta" danger onClick={() => setCards(si, cards.filter((_, j) => j !== ci))} />
               </div>
             </div>
           );
-        })}
-        {!implicit && (
-          <button onClick={() => setSections([...sections, newSection('Nueva sección')])} className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-line text-muted hover:border-accent/50 hover:text-accent">
-            <Icon name="mdi:plus-box-multiple-outline" size={28} />
-            Agregar sección
+        }}
+        sectionFooter={(si) => (
+          <button onClick={() => setEditing({ section: si, card: null })} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-accent/50 text-sm font-medium text-accent hover:bg-accent/8">
+            <Icon name="mdi:plus" size={20} /> Agregar tarjeta
           </button>
         )}
-      </div>
+        trailing={
+          !implicit && (
+            <button onClick={() => setSections([...sections, newSection('Nueva sección')])} className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line text-muted hover:border-accent/50 hover:text-accent">
+              <Icon name="mdi:plus-box-multiple-outline" size={28} />
+              Agregar sección
+            </button>
+          )
+        }
+      />
 
       {editing && (
         <CardEditor
@@ -363,3 +347,11 @@ function ToolBtn({ icon, label, onClick, disabled, danger }: { icon: string; lab
   );
 }
 
+
+/** En vistas "sections" el encabezado se alinea con la grilla (mismo ancho máximo que HA); el resto usa todo el ancho. */
+function pageMaxWidth(view: LView | undefined, editing: boolean): number | undefined {
+  if (!view || view.type === 'panel') return undefined;
+  const { sections, implicit } = viewSections(view);
+  if (implicit && !view.sections) return undefined;
+  return sectionsMaxWidth(sectionsColumnLimit(view, sections, editing && !implicit));
+}

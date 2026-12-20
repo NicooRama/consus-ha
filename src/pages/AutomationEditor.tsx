@@ -147,7 +147,7 @@ function Editor({ initial, entityId }: { initial: Draft; entityId?: string }) {
   const current = editing ? (editing.index == null ? null : (d[listKey(editing.section)] as AnyItem[])[editing.index]) : null;
 
   return (
-    <div>
+    <div className="max-w-6xl">
       <button onClick={() => navigate('/automations')} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
         <Icon name="mdi:arrow-left" size={18} /> Automatizaciones
       </button>

@@ -68,7 +68,7 @@ export function DashboardsPage() {
           <Spinner size={28} />
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
           <DashboardCard title="Principal" subtitle="El panel por defecto de Home Assistant" icon="mdi:view-dashboard" onOpen={() => navigate(`/dashboards/${DEFAULT_KEY}`)} badges={[]} />
           {list.map((d) => (
             <DashboardCard

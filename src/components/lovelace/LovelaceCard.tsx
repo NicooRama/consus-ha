@@ -6,7 +6,7 @@ import { formatNumber, formatState, numericState } from '../../lib/format';
 import { runService, useHa } from '../../store';
 import { Icon } from '../Icon';
 import { History } from '../Sparkline';
-import { Tile } from '../Tile';
+import { HaButtonCard, HaEntityCard, HaTileCard } from './HaCards';
 import { cx, Switch } from '../ui';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,15 +15,21 @@ import { cx, Switch } from '../ui';
 export function LovelaceCard({ card }: { card: LCard }) {
   switch (card.type) {
     case 'tile':
+      return <HaTileCard card={card} />;
     case 'button':
+      return <HaButtonCard card={card} />;
     case 'entity':
+      return <HaEntityCard card={card} />;
     case 'light':
+      return card.entity ? <HaTileCard card={{ ...card, features: [{ type: 'light-brightness' }, { type: 'light-color-favorites' }] }} /> : <Unsupported card={card} />;
     case 'thermostat':
-    case 'humidifier':
+      return card.entity ? <HaTileCard card={{ ...card, features: [{ type: 'target-temperature' }, { type: 'climate-hvac-modes' }] }} /> : <Unsupported card={card} />;
     case 'media-control':
+      return card.entity ? <HaTileCard card={{ ...card, features: [{ type: 'media-player-volume-slider' }] }} /> : <Unsupported card={card} />;
+    case 'humidifier':
     case 'alarm-panel':
     case 'plant-status':
-      return card.entity ? <EntityTile id={card.entity} name={card.name} icon={card.icon} /> : <Unsupported card={card} />;
+      return card.entity ? <HaTileCard card={card} /> : <Unsupported card={card} />;
     case 'entities':
       return <EntitiesCard card={card} />;
     case 'glance':
@@ -72,7 +78,7 @@ export function LovelaceCard({ card }: { card: LCard }) {
 
 function Frame({ title, children, className }: { title?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cx('rounded-[22px] border border-line bg-surface p-4', className)}>
+    <div className={cx('rounded-xl border border-line bg-surface p-4', className)}>
       {title && <h3 className="mb-3 font-semibold">{title}</h3>}
       {children}
     </div>
@@ -81,18 +87,11 @@ function Frame({ title, children, className }: { title?: string; children: React
 
 function Missing({ id }: { id: string }) {
   return (
-    <div className="flex h-[116px] items-center gap-3 rounded-[22px] border border-dashed border-line p-4 text-sm text-faint">
+    <div className="flex h-full min-h-[56px] items-center gap-3 rounded-xl border border-dashed border-line p-4 text-sm text-faint">
       <Icon name="mdi:alert-circle-outline" size={20} />
       <span className="min-w-0 truncate">No existe <span className="font-mono">{id}</span></span>
     </div>
   );
-}
-
-function EntityTile({ id, name, icon }: { id: string; name?: string; icon?: string }) {
-  const e = useHa((s) => s.entities[id]);
-  const reg = useHa((s) => s.registry[id]);
-  if (!e) return <Missing id={id} />;
-  return <Tile entity={e} reg={reg} name={name} icon={icon} />;
 }
 
 type Row = string | { entity?: string; name?: string; icon?: string; type?: string; label?: string };
@@ -174,7 +173,7 @@ function SensorCard({ card }: { card: LCard }) {
   const openEntity = useHa((s) => s.openEntity);
   if (!e) return <Missing id={card.entity} />;
   return (
-    <button onClick={() => openEntity(card.entity)} className="block w-full rounded-[22px] border border-line bg-surface p-4 text-left hover:bg-surface-2">
+    <button onClick={() => openEntity(card.entity)} className="block w-full rounded-xl border border-line bg-surface p-4 text-left hover:bg-surface-2">
       <span className="flex items-center gap-2 text-sm text-muted">
         <Icon name={card.icon || entityIcon(e, reg)} size={20} />
         {card.name || entityName(e, reg)}
@@ -210,7 +209,7 @@ function GaugeCard({ card }: { card: LCard }) {
   const len = Math.PI * R;
   const unit = card.unit ?? e.attributes.unit_of_measurement ?? '';
   return (
-    <button onClick={() => openEntity(card.entity)} className="flex w-full flex-col items-center rounded-[22px] border border-line bg-surface p-4 hover:bg-surface-2">
+    <button onClick={() => openEntity(card.entity)} className="flex w-full flex-col items-center rounded-xl border border-line bg-surface p-4 hover:bg-surface-2">
       <svg viewBox="0 0 120 70" className="w-40" aria-hidden>
         <path d="M8 62 A52 52 0 0 1 112 62" fill="none" stroke="var(--surface-3)" strokeWidth="10" strokeLinecap="round" />
         <path d="M8 62 A52 52 0 0 1 112 62" fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${len * pct} ${len}`} className="transition-all duration-700" />
@@ -279,12 +278,33 @@ function MarkdownCard({ card }: { card: LCard }) {
   );
 }
 
+/** Encabezado como el de HA: "title" (más grande, con ícono) o "subtitle" (más chico y gris), con badges de entidades a la derecha. */
 function HeadingCard({ card }: { card: LCard }) {
+  const subtitle = card.heading_style === 'subtitle';
+  const badges = ((card.entities as Array<string | { entity?: string }> | undefined) ?? [])
+    .map((x) => (typeof x === 'string' ? x : x?.entity))
+    .filter((x): x is string => !!x);
   return (
-    <div className="flex items-center gap-2 px-1 pt-1">
-      {card.icon && <Icon name={card.icon} size={22} className="text-muted" />}
-      <h3 className={cx('font-semibold', card.heading_style === 'subtitle' ? 'text-sm text-muted' : 'text-lg')}>{card.heading}</h3>
+    <div className={cx('flex min-h-6 items-end gap-2 px-1', subtitle ? 'pt-1 text-muted' : 'pt-2')}>
+      {card.icon && <Icon name={card.icon} size={subtitle ? 16 : 18} className={subtitle ? '' : 'text-muted'} />}
+      <h3 className={cx('min-w-0 flex-1 truncate', subtitle ? 'text-sm font-medium' : 'text-base font-medium')}>{card.heading}</h3>
+      {badges.map((id) => (
+        <HeadingBadge key={id} id={id} />
+      ))}
     </div>
+  );
+}
+
+function HeadingBadge({ id }: { id: string }) {
+  const e = useHa((s) => s.entities[id]);
+  const reg = useHa((s) => s.registry[id]);
+  const openEntity = useHa((s) => s.openEntity);
+  if (!e) return null;
+  return (
+    <button onClick={() => openEntity(id)} className="flex shrink-0 items-center gap-1 text-xs text-muted hover:text-fg">
+      <Icon name={entityIcon(e, reg)} size={16} />
+      <span className="tabular-nums">{formatState(e)}</span>
+    </button>
   );
 }
 
@@ -303,7 +323,7 @@ function ConditionalCard({ card }: { card: LCard }) {
 
 function Unsupported({ card }: { card: LCard }) {
   return (
-    <div className="flex min-h-[116px] flex-col justify-center gap-1 rounded-[22px] border border-dashed border-line p-4 text-sm text-faint">
+    <div className="flex h-full min-h-[56px] flex-col justify-center gap-1 rounded-xl border border-dashed border-line p-4 text-sm text-faint">
       <span className="flex items-center gap-2">
         <Icon name="mdi:puzzle-outline" size={20} />
         <span className="font-mono">{card.type}</span>

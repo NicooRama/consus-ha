@@ -1,0 +1,15 @@
+services:
+  consus-home:
+    build:
+      context: .
+      args:
+        VITE_SPOTIFY_CLIENT_ID: ${VITE_SPOTIFY_CLIENT_ID:-}
+    image: consus-home:latest
+    container_name: consus-home
+    restart: unless-stopped
+    environment:
+      # Dirección de Home Assistant vista DESDE el contenedor (IP de la LAN, no "homeassistant.local").
+      HA_URL: ${HA_URL:?Definí HA_URL en .env, p. ej. http://192.168.1.10:8123}
+    ports:
+      # Publicado en todas las interfaces: accesible desde la red local en http://<ip-del-server>:8125
+      - "8125:80"

@@ -12,6 +12,7 @@ import { EntitiesPage } from './pages/Entities';
 import { HomePage } from './pages/Home';
 import { LoginPage } from './pages/Login';
 import { SettingsPage } from './pages/Settings';
+import { SpotifyPage } from './pages/Spotify';
 import { useHa } from './store';
 
 void loadIcons();
@@ -20,6 +21,7 @@ const NAV = [
   { path: '/', label: 'Inicio', icon: 'mdi:home-variant-outline', activeIcon: 'mdi:home-variant' },
   { path: '/dashboards', label: 'Paneles', icon: 'mdi:view-dashboard-outline', activeIcon: 'mdi:view-dashboard' },
   { path: '/automations', label: 'Automatizaciones', short: 'Automat.', icon: 'mdi:robot-outline', activeIcon: 'mdi:robot' },
+  { path: '/spotify', label: 'Spotify', icon: 'mdi:spotify', activeIcon: 'mdi:spotify' },
   { path: '/entities', label: 'Entidades', icon: 'mdi:format-list-bulleted-square', activeIcon: 'mdi:format-list-bulleted-square' },
   { path: '/create', label: 'Crear', icon: 'mdi:plus-circle-outline', activeIcon: 'mdi:plus-circle' },
   { path: '/settings', label: 'Ajustes', icon: 'mdi:cog-outline', activeIcon: 'mdi:cog' },
@@ -92,7 +94,9 @@ function Shell() {
   else if (route.startsWith('/create')) page = <CreatePage initialType={route.split('/')[2]} />;
   else if (route === '/entities') page = <EntitiesPage />;
   else if (route === '/settings') page = <SettingsPage />;
+  else if (route.startsWith('/spotify')) page = <SpotifyPage playlistId={parts[2] === 'playlist' ? parts[3] : undefined} />;
   else page = <HomePage />;
+
 
   return (
     <div className="min-h-dvh md:pl-64">
@@ -129,9 +133,10 @@ function Shell() {
         </div>
       </aside>
 
-      <main className="mx-auto max-w-6xl px-4 pb-32 pt-6 md:px-8 md:pb-16 md:pt-10">
+      {/* Todas las pantallas comparten el mismo ancho (el de 4 columnas de un panel de HA) y quedan alineadas a la izquierda de ese contenedor. */}
+      <main className="mx-auto w-full max-w-[2160px] px-4 pb-32 pt-6 md:px-8 md:pb-16 md:pt-8">
         {client?.mode === 'demo' && (
-          <div className="mb-6 mr-12 flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-sm md:hidden">
+          <div className="mb-6 mr-24 flex items-center gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-2.5 text-sm md:hidden">
             <Icon name="mdi:flask-outline" size={18} className="text-amber-400" /> Modo demostración
           </div>
         )}
@@ -159,6 +164,9 @@ function Shell() {
         </div>
       </nav>
 
+      <a href="#/spotify" aria-label="Spotify" className="fixed right-15 top-3 z-30 grid h-10 w-10 place-items-center rounded-full border border-line bg-surface/80 text-muted backdrop-blur md:hidden">
+        <Icon name="mdi:spotify" size={22} />
+      </a>
       <a href="#/settings" aria-label="Ajustes" className="fixed right-3 top-3 z-30 grid h-10 w-10 place-items-center rounded-full border border-line bg-surface/80 text-muted backdrop-blur md:hidden">
         <Icon name="mdi:cog-outline" size={22} />
       </a>
