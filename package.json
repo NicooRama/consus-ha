@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "check-icons": "node scripts/check-icons.mjs"
+    "check-icons": "node scripts/check-icons.mjs",
+    "deploy:docker": "docker compose up -d --build --remove-orphans"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",

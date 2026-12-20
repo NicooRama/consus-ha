@@ -52,7 +52,7 @@ El login usa PKCE, así que no hace falta el client secret ni un backend. Contro
 
 ```bash
 echo "HA_URL=http://192.168.1.10:8123" > .env   # IP de Home Assistant vista desde el server
-docker compose up -d --build
+npm run deploy:docker   # = docker compose up -d --build --remove-orphans
 ```
 
 Queda en `http://<ip-del-server>:8125`, accesible desde la red local. nginx sirve la app y hace de proxy de `/api` (REST y WebSocket) hacia `HA_URL`, así que en el login se usa la misma dirección de la app y no hace falta configurar CORS. Usá la IP de Home Assistant: `homeassistant.local` (mDNS) normalmente no resuelve dentro de un contenedor.
