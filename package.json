@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check-icons": "node scripts/check-icons.mjs",
-    "deploy:docker": "docker compose up -d --build --remove-orphans"
+    "deploy:docker": "docker compose up -d --build --remove-orphans",
+    "deploy:remote": "node deploy-remote.js"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",
@@ -24,6 +25,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "ssh2": "^1.17.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.4"

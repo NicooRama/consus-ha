@@ -57,6 +57,8 @@ npm run deploy:docker   # = docker compose up -d --build --remove-orphans
 
 Queda en `http://<ip-del-server>:8125`, accesible desde la red local. nginx sirve la app y hace de proxy de `/api` (REST y WebSocket) hacia `HA_URL`, así que en el login se usa la misma dirección de la app y no hace falta configurar CORS. Usá la IP de Home Assistant: `homeassistant.local` (mDNS) normalmente no resuelve dentro de un contenedor.
 
+Para desplegar desde tu máquina: `npm run deploy:remote -- <password-ssh>` (o `SSH_PASSWORD=… npm run deploy:remote`). Se conecta por SSH a `consus@192.168.1.38`, hace `git pull` en `~/Projects/consus-ha` y corre `npm run deploy:docker`. Se puede cambiar con `DEPLOY_HOST`, `DEPLOY_PORT`, `DEPLOY_USER` y `DEPLOY_DIR`. Despliega lo que está pusheado en `master`.
+
 Opcional: `VITE_SPOTIFY_CLIENT_ID` en el mismo `.env` lo deja embebido en el build.
 
 > **Spotify por la red local**: Spotify solo acepta redirect URIs HTTPS (o 127.0.0.1), y el navegador no habilita el cifrado que usa el login (PKCE) en `http://192.168.x.x`. Para usar Spotify desde otros equipos poné la app detrás de HTTPS (reverse proxy con certificado, Tailscale, Cloudflare Tunnel…) y registrá `https://<tu-dominio>/spotify-callback`. El resto de la app funciona por HTTP sin problema.
