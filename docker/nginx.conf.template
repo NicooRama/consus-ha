@@ -20,6 +20,8 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         # Sin X-Forwarded-For a propósito: HA responde 400 si lo recibe de un proxy que no está en trusted_proxies.
+        # Lo borramos explícitamente por si viene de otro proxy delante (p. ej. Caddy).
+        proxy_set_header X-Forwarded-For "";
         proxy_read_timeout 1d;
         proxy_send_timeout 1d;
         proxy_buffering off;

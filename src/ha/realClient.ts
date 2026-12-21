@@ -47,7 +47,11 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function connectToHomeAssistant(rawUrl: string, token: string): Promise<HaClient> {
   const url = normalizeUrl(rawUrl);
   if (location.protocol === 'https:' && url.startsWith('http:')) {
-    throw new Error('Esta página se sirve por HTTPS y Home Assistant por HTTP: el navegador bloquea esa conexión. Usá la URL HTTPS de Home Assistant.');
+    throw new Error(
+      import.meta.env.PROD
+        ? `Esta página se sirve por HTTPS y Home Assistant por HTTP: el navegador bloquea esa conexión. Poné la dirección de esta misma página (${location.origin}): la app ya le pasa las llamadas a Home Assistant.`
+        : 'Esta página se sirve por HTTPS y Home Assistant por HTTP: el navegador bloquea esa conexión. Usá la URL HTTPS de Home Assistant.',
+    );
   }
   const auth = createLongLivedTokenAuth(url, token.trim());
   try {
