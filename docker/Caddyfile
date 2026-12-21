@@ -1,0 +1,36 @@
+# HTTPS delante de consus-home (perfil "https" del docker-compose).
+#
+# SITE_ADDRESS: cómo vas a entrar a la app.
+#   - Una IP o nombre de la red local (p. ej. 192.168.1.38): Caddy crea su propia autoridad certificante
+#     (CADDY_TLS=internal, el valor por defecto). Hay que instalar su certificado raíz una vez en cada equipo:
+#     se descarga desde https://<SITE_ADDRESS>:<HTTPS_PORT>/consus-ca.crt
+#   - Un dominio público que apunte a este server, con el puerto 443 abierto hacia internet:
+#     poné HTTPS_PORT=443 y CADDY_TLS=<tu-email> y Caddy saca un certificado de Let's Encrypt solo, sin instalar nada en los equipos.
+{
+	# No hace falta el panel de administración de Caddy.
+	admin off
+	# Dentro del contenedor no hay almacén de certificados del sistema donde instalar la raíz.
+	skip_install_trust
+}
+
+{$SITE_ADDRESS} {
+	tls {$CADDY_TLS:internal}
+
+	# Certificado raíz de la autoridad local, para instalarlo en celulares y computadoras.
+	handle /consus-ca.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=consus-ca.crt"
+		file_server
+	}
+
+	handle {
+		reverse_proxy consus-home:80 {
+			# Home Assistant responde 400 si le llega X-Forwarded-For de un proxy que no está en trusted_proxies.
+			header_up -X-Forwarded-For
+		}
+	}
+
+	encode zstd gzip
+}

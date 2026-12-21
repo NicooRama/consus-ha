@@ -13,3 +13,28 @@ services:
     ports:
       # Publicado en todas las interfaces: accesible desde la red local en http://<ip-del-server>:8125
       - "8125:80"
+
+  # HTTPS opcional (necesario para instalar la app como PWA y para Spotify desde otros equipos).
+  # Se activa con COMPOSE_PROFILES=https en .env. Ver docker/Caddyfile.
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    container_name: consus-caddy
+    restart: unless-stopped
+    depends_on: [consus-home]
+    environment:
+      # IP o dominio con el que entrás a la app (p. ej. 192.168.1.38).
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
+    ports:
+      # Con un dominio público usá HTTPS_PORT=443: Let's Encrypt valida el certificado por ese puerto.
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Guarda la autoridad certificante y los certificados: si se borra, hay que reinstalar el certificado raíz.
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

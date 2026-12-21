@@ -61,7 +61,35 @@ Para desplegar desde tu máquina: `npm run deploy:remote -- <password-ssh>` (o `
 
 Opcional: `VITE_SPOTIFY_CLIENT_ID` en el mismo `.env` lo deja embebido en el build.
 
-> **Spotify por la red local**: Spotify solo acepta redirect URIs HTTPS (o 127.0.0.1), y el navegador no habilita el cifrado que usa el login (PKCE) en `http://192.168.x.x`. Para usar Spotify desde otros equipos poné la app detrás de HTTPS (reverse proxy con certificado, Tailscale, Cloudflare Tunnel…) y registrá `https://<tu-dominio>/spotify-callback`. El resto de la app funciona por HTTP sin problema.
+### HTTPS (para instalar la app y para Spotify)
+
+Los navegadores solo permiten instalar la app (PWA) y usar el login de Spotify por `https://`. El compose trae un Caddy opcional que pone HTTPS delante de la app. Agregá al `.env` del server:
+
+```bash
+COMPOSE_PROFILES=https
+SITE_ADDRESS=192.168.1.38   # IP (o nombre) con la que entrás a la app
+# HTTPS_PORT=8443           # puerto publicado (por defecto 8443)
+```
+
+y volvé a desplegar. La app queda en `https://192.168.1.38:8443` (y sigue también en `http://…:8125`).
+
+Caddy crea su propia autoridad certificante, así que **cada equipo tiene que confiar en ella una sola vez**:
+
+1. Abrí `https://192.168.1.38:8443/consus-ca.crt` (aceptá la advertencia esa única vez) y descargá el certificado.
+2. Instalalo como certificado raíz de confianza:
+   - **iPhone/iPad**: abrí el archivo → *Ajustes → Perfil descargado → Instalar*, y después *Ajustes → General → Información → Ajustes de confianza de certificados* → activalo.
+   - **Android**: *Ajustes → Seguridad → Más ajustes → Cifrado y credenciales → Instalar un certificado → Certificado de CA*.
+   - **Windows**: doble clic → *Instalar certificado → Equipo local → Entidades de certificación raíz de confianza*.
+   - **macOS**: doble clic → Acceso a Llaveros → en el certificado, *Confiar → Siempre*.
+3. Recargá: el candado queda sin advertencias y en *Ajustes → App en tu dispositivo* aparece **Instalar app** (en iPhone: Compartir → Agregar a inicio).
+
+El certificado raíz vive en el volumen `caddy-data`: no lo borres (`docker compose down -v`) o vas a tener que reinstalarlo en todos los equipos.
+
+**Con un dominio público** que apunte al server y el puerto 443 abierto hacia internet, poné `SITE_ADDRESS=casa.tudominio.com`, `HTTPS_PORT=443` y `CADDY_TLS=<tu-email>`: Caddy saca un certificado de Let's Encrypt solo y no hay que instalar nada en los equipos.
+
+En el login de la app usá la misma dirección HTTPS. Para Spotify registrá `https://192.168.1.38:8443/spotify-callback` (o la de tu dominio) como Redirect URI.
+
+> **Spotify por la red local**: Spotify solo acepta redirect URIs HTTPS (o 127.0.0.1), y el navegador no habilita el cifrado que usa el login (PKCE) en `http://192.168.x.x`. Para usar Spotify desde otros equipos activá el HTTPS de arriba y registrá la dirección `https://…/spotify-callback`. El resto de la app funciona por HTTP sin problema.
 
 ## Estructura
 
