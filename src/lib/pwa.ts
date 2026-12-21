@@ -8,6 +8,8 @@ interface BeforeInstallPromptEvent extends Event {
 
 let deferred: BeforeInstallPromptEvent | null = null;
 let installed = false;
+/** El service worker no se pudo registrar (casi siempre: certificado HTTPS en el que el navegador no confía). */
+let swFailed = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
@@ -32,7 +34,11 @@ if (typeof window !== 'undefined') {
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !window.isSecureContext) return;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('No se pudo registrar el service worker', err));
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.warn('No se pudo registrar el service worker', err);
+      swFailed = true;
+      emit();
+    });
   });
 }
 
@@ -41,6 +47,7 @@ export type InstallState =
   | { kind: 'available'; install: () => Promise<boolean> }
   | { kind: 'ios' }
   | { kind: 'insecure' }
+  | { kind: 'untrusted' }
   | { kind: 'manual' };
 
 let cached: InstallState | null = null;
@@ -52,11 +59,13 @@ function snapshot(): InstallState {
     ? 'installed'
     : deferred
       ? 'available'
-      : ios
-        ? 'ios'
-        : !window.isSecureContext
-          ? 'insecure'
-          : 'manual';
+      : swFailed
+        ? 'untrusted'
+        : ios
+          ? 'ios'
+          : !window.isSecureContext
+            ? 'insecure'
+            : 'manual';
   if (cached && cachedKey === kind) return cached;
   cachedKey = kind;
   cached = kind === 'available'

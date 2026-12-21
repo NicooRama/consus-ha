@@ -146,6 +146,15 @@ function InstallCard() {
           Para instalarla el navegador pide una conexión segura: abrila con <span className="font-mono">https://</span> (o desde <span className="font-mono">localhost</span>). Por <span className="font-mono">http://</span> a una IP de la red se puede usar igual, pero no instalar.
         </p>
       )}
+      {state.kind === 'untrusted' && (
+        <p className="text-sm text-muted">
+          El navegador no confía en el certificado de esta página, y así no deja instalarla. Instalá el certificado raíz (
+          <a className="text-accent underline" href="/consus-ca.crt" download>
+            consus-ca.crt
+          </a>
+          ) como entidad de certificación raíz de confianza, cerrá el navegador del todo y volvé a abrirlo.
+        </p>
+      )}
       {state.kind === 'manual' && (
         <p className="text-sm text-muted">Para instalarla usá la opción <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b> del menú del navegador.</p>
       )}
