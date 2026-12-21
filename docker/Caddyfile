@@ -11,6 +11,8 @@
 	admin off
 	# Dentro del contenedor no hay almacén de certificados del sistema donde instalar la raíz.
 	skip_install_trust
+	# Entrando por IP el navegador no manda SNI: sin esto Caddy no sabe qué certificado usar y corta la conexión.
+	default_sni {$SITE_ADDRESS}
 }
 
 {$SITE_ADDRESS} {
