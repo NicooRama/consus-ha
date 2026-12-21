@@ -39,30 +39,7 @@ export function CreatePage({ initialType }: { initialType?: string }) {
         <h1 className="text-3xl font-semibold tracking-tight">Crear</h1>
         <p className="mt-1 text-muted">Elegí qué querés agregar a tu casa. Te guiamos paso a paso y ves el resultado mientras lo configurás.</p>
       </header>
-      {GROUPS.map((g) => (
-        <section key={g.id}>
-          <h2 className="text-lg font-semibold">{g.title}</h2>
-          <p className="mb-4 text-sm text-muted">{g.subtitle}</p>
-          <div className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]">
-            {CREATABLES.filter((c) => c.group === g.id).map((c) => (
-              <button
-                key={c.id}
-                onClick={() => navigate(`/create/${c.id}`)}
-                className="group flex items-start gap-4 rounded-3xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_12px_32px_-16px_var(--accent)]"
-              >
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/12 text-accent transition group-hover:bg-accent group-hover:text-accent-fg">
-                  <Icon name={c.icon} size={26} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-semibold">{c.title}</span>
-                  <span className="mt-0.5 block text-sm text-muted">{c.description}</span>
-                  <span className="mt-2 block text-xs text-faint">{c.examples}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      ))}
+      <CreatableGrid onPick={(c) => navigate(`/create/${c.id}`)} />
       <section>
         <h2 className="text-lg font-semibold">Más</h2>
         <p className="mb-4 text-sm text-muted">Otras cosas que podés armar.</p>
@@ -88,9 +65,42 @@ export function CreatePage({ initialType }: { initialType?: string }) {
   );
 }
 
+/** Los tipos de entidad que se pueden crear, agrupados. */
+export function CreatableGrid({ onPick, compact }: { onPick: (c: Creatable) => void; compact?: boolean }) {
+  return (
+    <>
+      {GROUPS.map((g) => (
+        <section key={g.id}>
+          <h2 className={cx('font-semibold', compact ? 'text-base' : 'text-lg')}>{g.title}</h2>
+          <p className={cx('text-sm text-muted', compact ? 'mb-3' : 'mb-4')}>{g.subtitle}</p>
+          <div className={cx('grid gap-3', compact ? 'sm:grid-cols-2' : 'sm:grid-cols-[repeat(auto-fill,minmax(340px,1fr))]')}>
+            {CREATABLES.filter((c) => c.group === g.id).map((c) => (
+              <button
+                key={c.id}
+                onClick={() => onPick(c)}
+                className="group flex items-start gap-4 rounded-3xl border border-line bg-surface p-4 text-left transition hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-[0_12px_32px_-16px_var(--accent)]"
+              >
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent/12 text-accent transition group-hover:bg-accent group-hover:text-accent-fg">
+                  <Icon name={c.icon} size={26} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-semibold">{c.title}</span>
+                  <span className="mt-0.5 block text-sm text-muted">{c.description}</span>
+                  {!compact && <span className="mt-2 block text-xs text-faint">{c.examples}</span>}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
 
-function Configure({ type, onBack, onCreated }: { type: Creatable; onBack: () => void; onCreated: (id: string) => void }) {
+/** Formulario para crear una entidad de un tipo. embedded: dentro de una ventana (p. ej. desde la edición de un panel). */
+export function Configure({ type, onBack, onCreated, embedded }: { type: Creatable; onBack: () => void; onCreated: (id: string) => void; embedded?: boolean }) {
   const client = useHa((s) => s.client);
   const entities = useHa((s) => s.entities);
   const toast = useHa((s) => s.toast);
@@ -168,11 +178,11 @@ function Configure({ type, onBack, onCreated }: { type: Creatable; onBack: () =>
   };
 
   return (
-    <div className="max-w-6xl">
+    <div className={embedded ? undefined : 'max-w-6xl'}>
       <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
         <Icon name="mdi:arrow-left" size={18} /> Tipos de entidad
       </button>
-      <header className="mb-8 flex items-center gap-4">
+      <header className={cx('flex items-center gap-4', embedded ? 'mb-6' : 'mb-8')}>
         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/12 text-accent">
           <Icon name={type.icon} size={30} />
         </span>
@@ -182,7 +192,7 @@ function Configure({ type, onBack, onCreated }: { type: Creatable; onBack: () =>
         </div>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className={cx('grid gap-8', embedded ? 'md:grid-cols-[minmax(0,1fr)_240px]' : 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
         <form
           className="space-y-7"
           onSubmit={(e) => {
@@ -235,21 +245,23 @@ function Configure({ type, onBack, onCreated }: { type: Creatable; onBack: () =>
             </div>
           </Step>
 
-          <div className="sticky bottom-20 z-10 flex items-center gap-3 rounded-3xl border border-line bg-surface/90 p-3 shadow-xl backdrop-blur md:bottom-4">
+          <div className={cx('sticky z-10', embedded ? 'bottom-0' : 'bottom-20 md:bottom-4')}>
+          <div className="flex items-center gap-3 rounded-3xl border border-line bg-surface/90 p-3 shadow-xl backdrop-blur">
             <p className={cx('flex-1 px-2 text-sm', touched && error ? 'text-danger' : 'text-muted')}>{error ?? 'Todo listo para crear.'}</p>
             <Button type="submit" variant="primary" size="lg" loading={submitting} disabled={!!error && touched} icon="mdi:check">
-              Crear
+              {embedded ? 'Crear y agregar al panel' : 'Crear'}
             </Button>
+          </div>
           </div>
         </form>
 
-        <aside className="order-first lg:order-none">
-          <div className="lg:sticky lg:top-6">
+        <aside className={cx('order-first', embedded ? 'md:order-none' : 'lg:order-none')}>
+          <div className={embedded ? 'md:sticky md:top-0' : 'lg:sticky lg:top-6'}>
             <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-faint">Vista previa</p>
             <div className="max-w-[220px]">
               <Tile entity={previewEntity} preview />
             </div>
-            <p className="mt-3 text-xs text-faint">Así se va a ver en Inicio.</p>
+            <p className="mt-3 text-xs text-faint">{embedded ? 'Así se va a ver la tarjeta.' : 'Así se va a ver en Inicio.'}</p>
           </div>
         </aside>
       </div>

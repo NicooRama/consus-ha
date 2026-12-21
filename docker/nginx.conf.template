@@ -33,6 +33,17 @@ server {
         try_files $uri =404;
     }
 
+    # PWA: el service worker y el manifest se revisan siempre (si no, las actualizaciones tardan en llegar).
+    location = /sw.js {
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+        add_header Cache-Control "no-cache";
+        try_files $uri =404;
+    }
+
     # SPA: cualquier otra ruta (p. ej. /spotify-callback) sirve index.html.
     location / {
         add_header Cache-Control "no-cache";
@@ -40,6 +51,6 @@ server {
     }
 
     gzip on;
-    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_types text/css application/javascript application/json application/manifest+json image/svg+xml;
     gzip_min_length 1024;
 }

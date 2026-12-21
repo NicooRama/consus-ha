@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { errorMessage } from '../ha/realClient';
 import { Icon } from '../components/Icon';
 import { Button, Segmented } from '../components/ui';
+import { useInstallState } from '../lib/pwa';
 import { areaIdOf, useHa, type Theme } from '../store';
 
 export function SettingsPage() {
@@ -38,6 +39,8 @@ export function SettingsPage() {
           ]}
         />
       </Card>
+
+      <InstallCard />
 
       <Card title="Habitaciones" icon="mdi:floor-plan">
         <ul className="mb-4 grid gap-2 sm:grid-cols-2">
@@ -107,6 +110,46 @@ function AddArea() {
         Agregar
       </Button>
     </form>
+  );
+}
+
+function InstallCard() {
+  const state = useInstallState();
+  const toast = useHa((s) => s.toast);
+  return (
+    <Card title="App en tu dispositivo" icon="mdi:cellphone-arrow-down">
+      {state.kind === 'installed' && (
+        <p className="flex items-center gap-2 text-sm text-muted">
+          <Icon name="mdi:check-circle" size={20} className="text-success" /> Estás usando la app instalada.
+        </p>
+      )}
+      {state.kind === 'available' && (
+        <>
+          <p className="mb-4 text-sm text-muted">Instalala para abrirla desde la pantalla de inicio o el escritorio, en su propia ventana y sin la barra del navegador.</p>
+          <Button
+            icon="mdi:download"
+            onClick={async () => {
+              if (await state.install()) toast('App instalada', 'success');
+            }}
+          >
+            Instalar app
+          </Button>
+        </>
+      )}
+      {state.kind === 'ios' && (
+        <p className="text-sm text-muted">
+          En Safari tocá <Icon name="mdi:export-variant" size={16} className="inline align-text-bottom" /> <b>Compartir</b> y después <b>Agregar a inicio</b>.
+        </p>
+      )}
+      {state.kind === 'insecure' && (
+        <p className="text-sm text-muted">
+          Para instalarla el navegador pide una conexión segura: abrila con <span className="font-mono">https://</span> (o desde <span className="font-mono">localhost</span>). Por <span className="font-mono">http://</span> a una IP de la red se puede usar igual, pero no instalar.
+        </p>
+      )}
+      {state.kind === 'manual' && (
+        <p className="text-sm text-muted">Para instalarla usá la opción <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b> del menú del navegador.</p>
+      )}
+    </Card>
   );
 }
 

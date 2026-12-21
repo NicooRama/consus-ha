@@ -106,6 +106,12 @@ export function stateIcon(e: HassEntity): string {
     case 'cover':
       if (dc === 'garage') return on ? 'mdi:garage-open' : 'mdi:garage';
       if (dc === 'curtain') return on ? 'mdi:curtains' : 'mdi:curtains-closed';
+      if (dc === 'blind') return on ? 'mdi:blinds-horizontal' : 'mdi:blinds-horizontal-closed';
+      if (dc === 'shade') return on ? 'mdi:roller-shade' : 'mdi:roller-shade-closed';
+      if (dc === 'awning') return on ? 'mdi:awning-outline' : 'mdi:awning';
+      if (dc === 'window') return on ? 'mdi:window-open' : 'mdi:window-closed';
+      if (dc === 'door') return on ? 'mdi:door-open' : 'mdi:door-closed';
+      if (dc === 'gate') return on ? 'mdi:gate-open' : 'mdi:gate';
       return on ? 'mdi:window-shutter-open' : 'mdi:window-shutter';
     case 'lock':
       return e.state === 'locked' ? 'mdi:lock' : 'mdi:lock-open-variant';
@@ -212,3 +218,9 @@ export const isOpening = (e: HassEntity) =>
   domainOf(e.entity_id) === 'binary_sensor' && OPENING_CLASSES.has(e.attributes.device_class as string);
 export const isPresence = (e: HassEntity) =>
   domainOf(e.entity_id) === 'binary_sensor' && PRESENCE_CLASSES.has(e.attributes.device_class as string);
+
+/** Íconos sugeridos al personalizar una entidad, según su dominio. */
+const ICON_SUGGESTIONS: Record<string, string[]> = {
+  cover: ['mdi:curtains', 'mdi:curtains-closed', 'mdi:roller-shade', 'mdi:roller-shade-closed', 'consus:roller-shade-stop', 'consus:roller-shade-pause', 'consus:roller-shade-channel', 'consus:roller-shade-swap', 'consus:roller-shade-channel-next', 'mdi:blinds', 'mdi:blinds-horizontal', 'mdi:blinds-vertical', 'mdi:window-shutter', 'mdi:window-shutter-open', 'mdi:awning', 'mdi:garage', 'mdi:gate'],
+};
+export const iconSuggestions = (domain: string): string[] => ICON_SUGGESTIONS[domain] ?? [domainMeta(domain).icon];

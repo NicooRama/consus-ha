@@ -73,13 +73,14 @@ export function SectionsView({ view, sections, renderCard, sectionHeader, sectio
                 {(s.cards ?? []).map((card, ci) => {
                   const size = cardGridSize(card);
                   const cols = size.columns === 'full' ? gridCols : Math.max(1, Math.min(size.columns, gridCols));
+                  const start = size.start ? Math.min(size.start, gridCols - cols + 1) : null;
                   const fixed = size.rows !== 'auto';
                   return (
                     <div
                       key={ci}
                       className="min-w-0"
                       style={{
-                        gridColumn: `span ${cols}`,
+                        gridColumn: start ? `${start} / span ${cols}` : `span ${cols}`,
                         gridRow: fixed ? `span ${size.rows}` : undefined,
                         height: fixed ? rowsHeight(size.rows as number) : undefined,
                       }}

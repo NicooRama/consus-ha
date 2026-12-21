@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CUSTOM_ICONS } from '../lib/customIcons';
 
 type IconModule = Record<string, string>;
 
@@ -26,6 +27,7 @@ export function iconKey(name: string): string {
 }
 
 export function iconExists(mod: IconModule | null, name: string): boolean {
+  if (name in CUSTOM_ICONS) return true;
   return !!mod && /^(mdi|hass):[a-z0-9-]+$/.test(name) && iconKey(name) in mod;
 }
 
@@ -37,10 +39,11 @@ interface IconProps {
 
 export function Icon({ name, size = 24, className }: IconProps) {
   const mod = useIconModule();
-  const path = mod ? (mod[iconKey(name)] ?? mod.mdiHelpCircleOutline) : '';
+  const custom = CUSTOM_ICONS[name];
+  const path = custom ? custom.path : mod ? (mod[iconKey(name)] ?? mod.mdiHelpCircleOutline) : '';
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} className={className} aria-hidden="true" focusable="false">
-      <path d={path} fill="currentColor" />
+      <path d={path} fill="currentColor" fillRule={custom?.evenodd ? 'evenodd' : undefined} />
     </svg>
   );
 }

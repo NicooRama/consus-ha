@@ -239,9 +239,26 @@ export interface GridSize {
   columns: number | 'full';
   /** Filas de 56px, o 'auto' (alto según el contenido). */
   rows: number | 'auto';
+  /** Columna donde empieza (1 = la primera), o undefined para que se acomode sola. Propio de esta app: HA lo ignora. */
+  start?: number;
 }
 
 const featuresInline = (card: LCard) => card.features_position === 'inline';
+
+/**
+ * Título dentro de una tarjeta de dispositivo (tile). HA no tiene esta opción: se guarda en grid_options,
+ * que HA acepta con cualquier contenido, para no romper su editor visual. Allá simplemente no se ve.
+ */
+export const tileTitle = (card: LCard): string => String((card.grid_options as Raw | undefined)?.title ?? '').trim();
+export function withTileTitle(card: LCard, title: string): LCard {
+  const go: Raw = { ...((card.grid_options as Raw | undefined) ?? {}) };
+  const had = !!tileTitle(card);
+  if (title) go.title = title;
+  else delete go.title;
+  // Si el alto estaba fijado, se suma/resta la fila del título.
+  if (typeof go.rows === 'number' && had !== !!title) go.rows = Math.max(1, go.rows + (title ? 1 : -1));
+  return { ...card, grid_options: Object.keys(go).length ? go : undefined };
+}
 
 /** Tamaño por defecto de cada tipo de tarjeta, igual que getGridOptions() en el frontend de HA. */
 function defaultGridSize(card: LCard): GridSize {
@@ -249,7 +266,7 @@ function defaultGridSize(card: LCard): GridSize {
     case 'tile': {
       const features = Array.isArray(card.features) ? card.features.length : 0;
       const base = card.vertical ? 2 : 1;
-      return { columns: 6, rows: base + (featuresInline(card) ? 0 : features) };
+      return { columns: 6, rows: base + (featuresInline(card) ? 0 : features) + (tileTitle(card) ? 1 : 0) };
     }
     case 'button':
       return { columns: 6, rows: 2 };
@@ -273,6 +290,7 @@ export function cardGridSize(card: LCard): GridSize {
   if (go) {
     if (go.columns === 'full' || typeof go.columns === 'number') size.columns = go.columns;
     if (go.rows === 'auto' || typeof go.rows === 'number') size.rows = go.rows;
+    if (typeof go.column_start === 'number' && go.column_start >= 1) size.start = go.column_start;
   } else if (lo) {
     if (lo.grid_columns === 'full') size.columns = 'full';
     else if (typeof lo.grid_columns === 'number') size.columns = lo.grid_columns * 3;
@@ -281,14 +299,40 @@ export function cardGridSize(card: LCard): GridSize {
   return size;
 }
 
+/** Cambia el tamaño/posición de una tarjeta en grid_options (y saca el formato viejo layout_options). */
+export function withGridSize(card: LCard, patch: Partial<GridSize>): LCard {
+  const cur = cardGridSize(card);
+  const next = { ...cur, ...patch };
+  const go: Raw = { ...((card.grid_options as Raw | undefined) ?? {}), columns: next.columns, rows: next.rows };
+  if (next.start) go.column_start = next.start;
+  else delete go.column_start;
+  const { layout_options: _drop, ...rest } = card;
+  void _drop;
+  return { ...rest, grid_options: go } as LCard;
+}
+
 /** Alto en px de una tarjeta de N filas. */
 export const rowsHeight = (rows: number) => rows * ROW_HEIGHT + (rows - 1) * ROW_GAP;
 
-/** Columnas que usa una vista "sections": como HA, nunca más que la suma de los column_span (+1 en edición). */
+/** Columnas que usa una vista "sections": siempre max_columns (HA, en cambio, la achica si hay pocas secciones). */
 export function sectionsColumnLimit(view: LView, sections: LSection[], editing = false): number {
-  const spans = sections.reduce((acc, s) => acc + Math.max(1, Number(s.column_span ?? 1)), 0) + (editing ? 1 : 0);
-  return Math.max(1, Math.min(Number(view.max_columns ?? 4), spans));
+  // Siempre todas las columnas (a diferencia de HA, que achica y centra la vista si hay pocas secciones):
+  // así el panel queda alineado a la izquierda como el resto de las pantallas.
+  void sections;
+  void editing;
+  return Math.max(1, Number(view.max_columns ?? 4));
 }
 
 /** Ancho máximo de la vista: N columnas de 500px con 32px de separación (igual que HA). */
 export const sectionsMaxWidth = (columns: number) => columns * 500 + (columns - 1) * 32;
+
+/** Agrega una tarjeta al final de una vista (en su última sección, o en una nueva si no tiene). */
+export function addCardToView(view: LView, card: LCard): LView {
+  if (view.sections) {
+    const sections = view.sections.length ? [...view.sections] : [newSection()];
+    const last = sections[sections.length - 1];
+    sections[sections.length - 1] = { ...last, cards: [...(last.cards ?? []), card] };
+    return { ...view, sections };
+  }
+  return { ...view, cards: [...(view.cards ?? []), card] };
+}

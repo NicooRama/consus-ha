@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { domainOf, entityIcon, entityName, isActive, isUnavailable, primaryAction, type TapOverride } from '../../ha/domains';
-import { tapActionOf, type LCard } from '../../ha/lovelace';
+import { tapActionOf, tileTitle, type LCard } from '../../ha/lovelace';
 import type { HaClient, HassEntity } from '../../ha/types';
 import { defaultFavoriteColors, hsToRgb, isRgb, kelvinToRgb, lightColorCss, rgbToHex, type LightColor } from '../../lib/color';
 import { FAN_MODE_LABELS, formatNumber, formatState, modeLabel, SWING_MODE_LABELS, timeAgo } from '../../lib/format';
@@ -196,6 +196,7 @@ export function HaTileCard({ card }: { card: LCard }) {
   const inline = card.features_position === 'inline' && features.length > 0;
   const vertical = !!card.vertical;
   const unavailable = isUnavailable(e) && !STATELESS.has(domainOf(id));
+  const title = tileTitle(card);
 
   return (
     <div
@@ -204,6 +205,7 @@ export function HaTileCard({ card }: { card: LCard }) {
       data-unavailable={unavailable}
       style={{ '--c': color ?? 'var(--muted)' } as CSSProperties}
     >
+      {title && <h3 className="truncate px-3 pt-3 text-base font-semibold leading-6">{title}</h3>}
       <div
         role="button"
         tabIndex={0}

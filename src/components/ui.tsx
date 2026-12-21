@@ -171,7 +171,7 @@ export function Slider({ value, min = 0, max = 100, step = 1, label, format, onC
 }
 
 // ---------- Modal / bottom sheet ----------
-export function Sheet({ open, onClose, children, label, size = 'md' }: { open: boolean; onClose: () => void; children: ReactNode; label: string; size?: 'md' | 'lg' }) {
+export function Sheet({ open, onClose, children, label, size = 'md' }: { open: boolean; onClose: () => void; children: ReactNode; label: string; size?: 'md' | 'lg' | 'xl' }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -194,7 +194,7 @@ export function Sheet({ open, onClose, children, label, size = 'md' }: { open: b
         aria-label={label}
         className={cx(
           'relative flex max-h-[94dvh] w-full animate-sheet flex-col overflow-hidden rounded-t-[28px] border border-line bg-surface shadow-2xl sm:rounded-[28px]',
-          size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg',
+          size === 'xl' ? 'sm:max-w-5xl' : size === 'lg' ? 'sm:max-w-2xl' : 'sm:max-w-lg',
         )}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-surface-3 sm:hidden" />

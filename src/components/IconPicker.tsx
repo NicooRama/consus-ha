@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { slugify } from '../lib/format';
 import { ALL_ICONS, ICON_CATALOG } from '../lib/iconCatalog';
+import { isCustomIcon } from '../lib/customIcons';
 import { Icon, iconExists, useIconModule } from './Icon';
 import { cx } from './ui';
 
@@ -59,6 +60,7 @@ export function IconPicker({ value, onChange, suggestions = [], fallback }: Prop
         </span>
         <span className="flex-1 text-sm">
           {value ? <span className="font-mono text-xs">{value}</span> : <span className="text-muted">Automático</span>}
+          {value && isCustomIcon(value) && <span className="block text-xs text-amber-400">Ícono propio de esta app: en Home Assistant no se ve.</span>}
         </span>
         <span className="text-sm font-medium text-accent">{open ? 'Listo' : 'Cambiar'}</span>
       </button>

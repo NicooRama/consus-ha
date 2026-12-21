@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CardEditor } from '../components/lovelace/CardEditor';
+import { CreateInPlace } from '../components/lovelace/CreateInPlace';
+import { CardLayoutSheet } from '../components/lovelace/CardLayout';
 import { LovelaceCard } from '../components/lovelace/LovelaceCard';
 import { SectionsView } from '../components/lovelace/SectionsView';
 import { Icon } from '../components/Icon';
-import { Button, cx, EmptyState, IconButton, Spinner } from '../components/ui';
+import { Button, cx, EmptyState, IconButton, Segmented, Sheet, Spinner } from '../components/ui';
 import {
+  addCardToView,
   cardLabel,
   generateFromAreas,
   keyToUrlPath,
@@ -161,7 +164,19 @@ export function DashboardViewPage({ dashKey, startEditing }: { dashKey: string; 
             }}
           />
           {view ? (
-            draft ? <ViewEditor view={view} onChange={setView} /> : <ViewRender view={view} />
+            draft ? (
+              <ViewEditor
+                view={view}
+                onChange={setView}
+                otherViews={views.map((v, i) => ({ index: i, title: v.title || `Vista ${i + 1}`, icon: v.icon })).filter((v) => v.index !== viewIndex)}
+                onSendCard={(card, target, current, move) => {
+                  setDraft((d) => (d ? { ...d, views: d.views.map((v, i) => (i === viewIndex ? current : i === target ? addCardToView(v, card) : v)) } : d));
+                  toast(`Tarjeta ${move ? 'movida' : 'copiada'} a "${views[target]?.title || `Vista ${target + 1}`}"`, 'success');
+                }}
+              />
+            ) : (
+              <ViewRender view={view} />
+            )
           ) : (
             <EmptyState icon="mdi:view-dashboard-outline" title="Este panel no tiene vistas" action={!readOnly && <Button icon="mdi:plus" onClick={() => setDraft({ ...(config ?? { views: [] }), views: [newView('Inicio', [])] })}>Agregar una vista</Button>} />
           )}
@@ -246,9 +261,23 @@ function ViewRender({ view }: { view: LView }) {
 
 // ---------- edición ----------
 
-function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => void }) {
+interface ViewRef { index: number; title: string; icon?: string }
+
+function ViewEditor({ view, onChange, otherViews, onSendCard }: {
+  view: LView;
+  onChange: (v: LView) => void;
+  otherViews: ViewRef[];
+  /** Manda una tarjeta a otra vista; current es esta vista ya sin la tarjeta (si se movió). */
+  onSendCard: (card: LCard, target: number, current: LView, move: boolean) => void;
+}) {
   const { sections, implicit } = viewSections(view);
   const [editing, setEditing] = useState<{ section: number; card: number | null } | null>(null);
+  const [sending, setSending] = useState<{ section: number; card: number } | null>(null);
+  const [creatingIn, setCreatingIn] = useState<number | null>(null);
+  const [layoutOf, setLayoutOf] = useState<{ section: number; card: number } | null>(null);
+  const maxColumns = Math.max(1, Number(view.max_columns ?? 4));
+  const setSpan = (si: number, span: number) => setSections(sections.map((s, i) => (i === si ? { ...s, column_span: span === 1 ? undefined : span } : s)));
+  const toast = useHa((s) => s.toast);
 
   const setSections = (next: LSection[]) => onChange(withSections(view, next, implicit));
   const setCards = (si: number, cards: LCard[]) => setSections(sections.map((s, i) => (i === si ? { ...s, cards } : s)));
@@ -258,6 +287,21 @@ function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => v
     if (j < 0 || j >= cards.length) return;
     [cards[ci], cards[j]] = [cards[j], cards[ci]];
     setCards(si, cards);
+  };
+  const duplicateCard = (si: number, ci: number) => {
+    const cards = [...(sections[si].cards ?? [])];
+    cards.splice(ci + 1, 0, structuredClone(cards[ci]));
+    setCards(si, cards);
+  };
+  const sendCard = (target: number, move: boolean) => {
+    if (!sending) return;
+    const { section: si, card: ci } = sending;
+    const card = (sections[si].cards ?? [])[ci];
+    const current = move
+      ? withSections(view, sections.map((s, i) => (i === si ? { ...s, cards: (s.cards ?? []).filter((_, j) => j !== ci) } : s)), implicit)
+      : view;
+    onSendCard(structuredClone(card), target, current, move);
+    setSending(null);
   };
   const moveSection = (si: number, dir: -1 | 1) => {
     const next = [...sections];
@@ -277,7 +321,20 @@ function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => v
         sectionHeader={(si) =>
           !implicit && (
             <div className="mb-2 flex items-center gap-1 rounded-xl border border-dashed border-line px-2 py-1">
-              <span className="flex-1 px-1 text-xs font-semibold uppercase tracking-wide text-faint">Sección {si + 1}</span>
+              <span className="flex-1 truncate px-1 text-xs font-semibold uppercase tracking-wide text-faint">Sección {si + 1}</span>
+              {maxColumns > 1 && (
+                <div className="mr-1 flex items-center gap-0.5 rounded-lg bg-surface-2 p-0.5" role="radiogroup" aria-label="Columnas que ocupa la sección" title="Columnas que ocupa la sección">
+                  <Icon name="mdi:arrow-expand-horizontal" size={16} className="mx-1 text-faint" />
+                  {Array.from({ length: maxColumns }, (_, k) => k + 1).map((n) => {
+                    const on = Math.min(Number(sections[si].column_span ?? 1), maxColumns) === n;
+                    return (
+                      <button key={n} role="radio" aria-checked={on} aria-label={`${n} columna${n > 1 ? 's' : ''}`} onClick={() => setSpan(si, n)} className={cx('h-7 w-7 rounded-md text-xs font-semibold tabular-nums transition', on ? 'bg-accent text-accent-fg' : 'text-muted hover:bg-surface-3 hover:text-fg')}>
+                        {n}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <IconButton icon="mdi:arrow-left" label="Mover sección antes" onClick={() => moveSection(si, -1)} className="h-8 w-8" disabled={si === 0} />
               <IconButton icon="mdi:arrow-right" label="Mover sección después" onClick={() => moveSection(si, 1)} className="h-8 w-8" disabled={si === sections.length - 1} />
               <IconButton icon="mdi:delete-outline" label="Eliminar sección" onClick={() => setSections(sections.filter((_, i) => i !== si))} className="h-8 w-8 hover:text-danger" />
@@ -296,15 +353,23 @@ function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => v
                 <ToolBtn icon="mdi:chevron-left" label="Mover antes" onClick={() => moveCard(si, ci, -1)} disabled={ci === 0} />
                 <ToolBtn icon="mdi:chevron-right" label="Mover después" onClick={() => moveCard(si, ci, 1)} disabled={ci === cards.length - 1} />
                 <ToolBtn icon="mdi:pencil" label="Editar tarjeta" onClick={() => setEditing({ section: si, card: ci })} />
+                {!implicit && <ToolBtn icon="mdi:resize" label="Tamaño y posición" onClick={() => setLayoutOf({ section: si, card: ci })} />}
+                <ToolBtn icon="mdi:content-copy" label="Duplicar tarjeta" onClick={() => duplicateCard(si, ci)} />
+                {otherViews.length > 0 && <ToolBtn icon="mdi:file-move-outline" label="Mover o copiar a otra vista" onClick={() => setSending({ section: si, card: ci })} />}
                 <ToolBtn icon="mdi:delete" label="Quitar tarjeta" danger onClick={() => setCards(si, cards.filter((_, j) => j !== ci))} />
               </div>
             </div>
           );
         }}
         sectionFooter={(si) => (
-          <button onClick={() => setEditing({ section: si, card: null })} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-accent/50 text-sm font-medium text-accent hover:bg-accent/8">
-            <Icon name="mdi:plus" size={20} /> Agregar tarjeta
-          </button>
+          <div className="flex gap-2">
+            <button onClick={() => setEditing({ section: si, card: null })} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-accent/50 text-sm font-medium text-accent hover:bg-accent/8">
+              <Icon name="mdi:plus" size={20} /> Agregar tarjeta
+            </button>
+            <button onClick={() => setCreatingIn(si)} title="Crear una entidad nueva y agregarla acá" className="flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-line px-4 text-sm font-medium text-muted hover:border-accent/50 hover:bg-accent/8 hover:text-accent">
+              <Icon name="mdi:creation" size={20} /> Crear nueva
+            </button>
+          </div>
         )}
         trailing={
           !implicit && (
@@ -315,6 +380,28 @@ function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => v
           )
         }
       />
+
+      {layoutOf && sections[layoutOf.section]?.cards?.[layoutOf.card] && (
+        <CardLayoutSheet
+          card={sections[layoutOf.section].cards![layoutOf.card]}
+          sectionSpan={Math.min(Number(sections[layoutOf.section].column_span ?? 1), maxColumns)}
+          onChange={(c) => setCards(layoutOf.section, (sections[layoutOf.section].cards ?? []).map((x, j) => (j === layoutOf.card ? c : x)))}
+          onClose={() => setLayoutOf(null)}
+        />
+      )}
+
+      {creatingIn != null && (
+        <CreateInPlace
+          onClose={() => setCreatingIn(null)}
+          onCreated={(id) => {
+            setCards(creatingIn, [...(sections[creatingIn]?.cards ?? []), { type: 'tile', entity: id }]);
+            setCreatingIn(null);
+            toast('Se creó y se agregó al panel. Guardá el panel para que quede.', 'success');
+          }}
+        />
+      )}
+
+      {sending && <SendToView views={otherViews} onClose={() => setSending(null)} onSend={sendCard} />}
 
       {editing && (
         <CardEditor
@@ -330,6 +417,35 @@ function ViewEditor({ view, onChange }: { view: LView; onChange: (v: LView) => v
         />
       )}
     </>
+  );
+}
+
+function SendToView({ views, onClose, onSend }: { views: ViewRef[]; onClose: () => void; onSend: (target: number, move: boolean) => void }) {
+  const [mode, setMode] = useState<'move' | 'copy'>('move');
+  return (
+    <Sheet open onClose={onClose} label="Mandar tarjeta a otra vista">
+      <div className="space-y-4 overflow-y-auto p-5">
+        <div className="flex items-center gap-3">
+          <h2 className="mr-auto text-lg font-semibold">Mandar a otra vista</h2>
+          <IconButton icon="mdi:close" label="Cerrar" onClick={onClose} />
+        </div>
+        <Segmented value={mode} onChange={setMode} options={[{ value: 'move', label: 'Mover' }, { value: 'copy', label: 'Copiar' }]} />
+        <p className="text-sm text-muted">
+          {mode === 'move' ? 'La tarjeta sale de esta vista' : 'La tarjeta queda también en esta vista'} y se agrega al final de la vista que elijas.
+        </p>
+        <ul className="space-y-1">
+          {views.map((v) => (
+            <li key={v.index}>
+              <button onClick={() => onSend(v.index, mode === 'move')} className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left font-medium hover:bg-surface-2">
+                <Icon name={v.icon || 'mdi:view-dashboard-outline'} size={22} className="text-muted" />
+                <span className="flex-1 truncate">{v.title}</span>
+                <Icon name="mdi:chevron-right" size={20} className="text-faint" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Sheet>
   );
 }
 

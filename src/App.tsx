@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { EntitySheet } from './components/EntitySheet';
 import { Icon, loadIcons } from './components/Icon';
 import { cx, Spinner, Toasts } from './components/ui';
+import { registerServiceWorker } from './lib/pwa';
 import { navigate, useRoute } from './lib/router';
 import { AutomationEditorPage } from './pages/AutomationEditor';
 import { AutomationsPage } from './pages/Automations';
@@ -16,6 +17,7 @@ import { SpotifyPage } from './pages/Spotify';
 import { useHa } from './store';
 
 void loadIcons();
+registerServiceWorker();
 
 const NAV = [
   { path: '/', label: 'Inicio', icon: 'mdi:home-variant-outline', activeIcon: 'mdi:home-variant' },

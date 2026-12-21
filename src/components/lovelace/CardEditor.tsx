@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isNumericEntity } from '../../ha/automation';
-import { CARD_KINDS, cardGridSize, EDITABLE_CARD_TYPES, rowsHeight, type LCard } from '../../ha/lovelace';
+import { CARD_KINDS, cardGridSize, EDITABLE_CARD_TYPES, rowsHeight, withTileTitle, type LCard } from '../../ha/lovelace';
 import { EntityPicker } from '../EntityPicker';
 import { Icon } from '../Icon';
 import { IconPicker } from '../IconPicker';
@@ -101,6 +101,11 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
                     <FieldLabel>Entidad</FieldLabel>
                     <EntityPicker multiple={false} selected={[draft.entity]} onToggle={(id) => set({ entity: id, tap_action: retargetTap(draft, id) })} maxHeight="max-h-48" />
                   </div>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Título dentro de la tarjeta (opcional)</span>
+                    <input className="field" placeholder="Climatización" value={String(draft.grid_options?.title ?? '')} onChange={(e) => { const v = e.target.value; setDraft((d) => withTileTitle(d as LCard, v.trim() ? v : '')); }} />
+                    <span className="mt-1 block text-xs text-faint">Se ve arriba, dentro de la tarjeta. Es propio de esta app: en Home Assistant no aparece.</span>
+                  </label>
                   <label className="block">
                     <span className="mb-1 block text-sm font-medium">Nombre en esta tarjeta (opcional)</span>
                     <input className="field" value={draft.name ?? ''} onChange={(e) => set({ name: e.target.value || undefined })} />

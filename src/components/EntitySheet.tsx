@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { domainMeta, domainOf, entityIcon, entityName, isActive, stateIcon, tileColor } from '../ha/domains';
+import { domainOf, entityIcon, entityName, iconSuggestions, isActive, stateIcon, tileColor } from '../ha/domains';
 import { errorMessage } from '../ha/realClient';
 import { canDelete, type EntityRegistryEntry, type HassEntity } from '../ha/types';
 import { formatState, timeAgo } from '../lib/format';
@@ -147,7 +147,7 @@ function EntitySettings({ entity, reg }: { entity: HassEntity; reg?: EntityRegis
       </div>
       <div>
         <FieldLabel>Ícono</FieldLabel>
-        <IconPicker value={icon} onChange={setIcon} fallback={stateIcon(entity)} suggestions={[domainMeta(domainOf(entity.entity_id)).icon]} />
+        <IconPicker value={icon} onChange={setIcon} fallback={stateIcon(entity)} suggestions={iconSuggestions(domainOf(entity.entity_id))} />
       </div>
       <div>
         <FieldLabel help={deviceAreaName ? `Si no elegís ninguna, usa la del dispositivo (${deviceAreaName}).` : undefined}>Habitación</FieldLabel>

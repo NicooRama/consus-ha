@@ -1,5 +1,5 @@
 import { domainOf } from '../../ha/domains';
-import { cardGridSize, type LCard } from '../../ha/lovelace';
+import { cardGridSize, tileTitle, type LCard } from '../../ha/lovelace';
 import type { HassEntity } from '../../ha/types';
 import { COLOR_MODES } from '../../lib/color';
 import { useHa } from '../../store';
@@ -75,7 +75,7 @@ export function TileOptionsEditor({ card, onChange }: { card: LCard; onChange: (
   const withRows = (features: any[], extra: Record<string, unknown> = {}) => {
     const go = { ...(card.grid_options ?? {}), ...extra } as Record<string, unknown>;
     // Si el alto estaba fijado, se ajusta para que entren los controles.
-    if (typeof go.rows === 'number') go.rows = (card.vertical ? 2 : 1) + features.length;
+    if (typeof go.rows === 'number') go.rows = (card.vertical ? 2 : 1) + features.length + (tileTitle(card) ? 1 : 0);
     return { features: features.length ? features : undefined, grid_options: Object.keys(go).length ? go : undefined };
   };
 
