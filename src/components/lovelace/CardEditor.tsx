@@ -1,17 +1,20 @@
 import { useState } from 'react';
+import { entityIcon, entityName } from '../../ha/domains';
+import { useHa } from '../../store';
 import { isNumericEntity } from '../../ha/automation';
 import { CARD_KINDS, cardGridSize, EDITABLE_CARD_TYPES, rowsHeight, withTileTitle, type LCard } from '../../ha/lovelace';
 import { EntityPicker } from '../EntityPicker';
 import { Icon } from '../Icon';
 import { IconPicker } from '../IconPicker';
-import { Button, FieldLabel, IconButton, Segmented, Sheet } from '../ui';
+import { Button, cx, FieldLabel, IconButton, Segmented, Sheet } from '../ui';
 import { LovelaceCard } from './LovelaceCard';
 import { retargetTap, TapActionEditor, tapValid } from './TapActionEditor';
 import { TileOptionsEditor } from './TileOptionsEditor';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-const entityList = (card: LCard): string[] => ((card.entities as any[]) ?? []).map((e) => (typeof e === 'string' ? e : e?.entity)).filter(Boolean);
+const itemId = (e: any): string => (typeof e === 'string' ? e : e?.entity);
+const entityList = (card: LCard): string[] => ((card.entities as any[]) ?? []).map(itemId).filter(Boolean);
 
 /**
  * Alta / edición de una tarjeta. Al agregar "Dispositivos" se crea una tarjeta por entidad elegida,
@@ -49,9 +52,10 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
     else onSave([draft]);
   };
 
+  /** Agrega o quita una entidad sin tocar las demás filas (conservan su nombre, ícono, etc.). */
   const toggleIn = (key: string, id: string) => {
-    const cur = entityList(draft!);
-    set({ [key]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+    const cur = (draft![key] as any[]) ?? [];
+    set({ [key]: cur.some((e) => itemId(e) === id) ? cur.filter((e) => itemId(e) !== id) : [...cur, id] });
   };
 
   return (
@@ -129,6 +133,7 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
                   <FieldLabel help={draft.type === 'history-graph' ? 'Se muestran hasta 3 sensores numéricos.' : undefined}>Entidades</FieldLabel>
                   <EntityPicker selected={entityList(draft)} filter={draft.type === 'history-graph' ? isNumericEntity : undefined} onToggle={(id) => toggleIn('entities', id)} />
                 </div>
+                {((draft.entities as any[]) ?? []).length > 1 && <EntityOrder items={(draft.entities as any[]) ?? []} onChange={(entities) => set({ entities })} />}
                 {draft.type === 'history-graph' && (
                   <Segmented
                     value={String(draft.hours_to_show ?? 24)}
@@ -217,6 +222,80 @@ export function CardEditor({ card, onSave, onClose }: { card: LCard | null; onSa
         </footer>
       )}
     </Sheet>
+  );
+}
+
+/** Orden de las filas de una tarjeta de lista: arrastrar (con mouse) o flechas (con el dedo o el teclado). */
+function EntityOrder({ items, onChange }: { items: any[]; onChange: (items: any[]) => void }) {
+  const entities = useHa((s) => s.entities);
+  const registry = useHa((s) => s.registry);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+
+  const move = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= items.length) return;
+    const next = [...items];
+    const [it] = next.splice(from, 1);
+    next.splice(to, 0, it);
+    onChange(next);
+  };
+
+  return (
+    <div>
+      <FieldLabel help="Arrastrá las filas o usá las flechas.">Orden</FieldLabel>
+      <ol className="space-y-1.5">
+        {items.map((item, i) => {
+          const id = itemId(item);
+          const e = id ? entities[id] : undefined;
+          // Filas que no son entidades (separador, subtítulo, etc.) también se pueden mover.
+          const name = !id
+            ? item?.type === 'divider'
+              ? 'Separador'
+              : item?.type === 'section'
+                ? `Sección: ${item.label ?? ''}`
+                : String(item?.name ?? item?.type ?? 'Fila')
+            : (typeof item === 'object' && item?.name) || entityName(e, registry[id], id);
+          const icon = (typeof item === 'object' && item?.icon) || (e ? entityIcon(e, registry[id]) : !id ? (item?.type === 'divider' ? 'mdi:minus' : 'mdi:format-header-pound') : 'mdi:help-circle-outline');
+          return (
+            <li
+              key={(id ?? item?.type) + ':' + i}
+              draggable
+              onDragStart={(ev) => {
+                setDragFrom(i);
+                ev.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragOver={(ev) => {
+                if (dragFrom === null) return;
+                ev.preventDefault();
+                setOver(i);
+              }}
+              onDrop={(ev) => {
+                ev.preventDefault();
+                if (dragFrom !== null) move(dragFrom, i);
+                setDragFrom(null);
+                setOver(null);
+              }}
+              onDragEnd={() => {
+                setDragFrom(null);
+                setOver(null);
+              }}
+              className={cx(
+                'flex items-center gap-2 rounded-2xl border bg-surface-2 py-1 pl-2 pr-1 transition',
+                over === i && dragFrom !== null && dragFrom !== i ? 'border-accent' : 'border-transparent',
+                dragFrom === i && 'opacity-50',
+              )}
+            >
+              <Icon name="mdi:drag-vertical" size={20} className="shrink-0 cursor-grab text-faint active:cursor-grabbing" />
+              <Icon name={icon} size={20} className="shrink-0 text-muted" />
+              <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
+              <IconButton icon="mdi:chevron-up" label={`Subir ${name}`} className="!h-8 !w-8 disabled:pointer-events-none disabled:opacity-30" disabled={i === 0} onClick={() => move(i, i - 1)} />
+              <IconButton icon="mdi:chevron-down" label={`Bajar ${name}`} className="!h-8 !w-8 disabled:pointer-events-none disabled:opacity-30" disabled={i === items.length - 1} onClick={() => move(i, i + 1)} />
+              <IconButton icon="mdi:close" label={`Quitar ${name}`} className="!h-8 !w-8" onClick={() => onChange(items.filter((_, j) => j !== i))} />
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

@@ -199,24 +199,25 @@ export function HaTileCard({ card }: { card: LCard }) {
   const title = tileTitle(card);
 
   return (
+    // Toda la tarjeta (título y espacio libre incluidos) responde al toque; los controles de las features no.
     <div
-      className="ha-card @container flex h-full flex-col"
+      className="ha-card @container flex h-full cursor-pointer flex-col"
       data-active={color != null}
       data-unavailable={unavailable}
       style={{ '--c': color ?? 'var(--muted)' } as CSSProperties}
+      onClick={() => !longPress.consumed() && void run(tap)}
+      onContextMenu={(ev) => {
+        ev.preventDefault();
+        open();
+      }}
+      {...longPress.handlers}
     >
       {title && <h3 className="truncate px-3 pt-3 text-base font-semibold leading-6">{title}</h3>}
       <div
         role="button"
         tabIndex={0}
         aria-label={`${name}: ${stateText(e, card)}`}
-        onClick={() => !longPress.consumed() && void run(tap)}
-        onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && void run(tap)}
-        onContextMenu={(ev) => {
-          ev.preventDefault();
-          open();
-        }}
-        {...longPress.handlers}
+        onKeyDown={(ev) => (ev.key === 'Enter' || ev.key === ' ') && (ev.preventDefault(), void run(tap))}
         className={cx(
           'flex min-w-0 cursor-pointer select-none items-center gap-2.5 px-2.5 @max-[140px]:justify-center',
           vertical ? 'min-h-[112px] flex-1 flex-col justify-center py-2 text-center' : 'h-[56px] shrink-0',
@@ -238,13 +239,13 @@ export function HaTileCard({ card }: { card: LCard }) {
           {!card.hide_state && <div className="truncate text-xs leading-4 text-muted">{stateText(e, card)}</div>}
         </div>
         {inline && (
-          <div className="w-1/2 shrink-0" onClick={(ev) => ev.stopPropagation()}>
+          <div className="w-1/2 shrink-0 cursor-default" onClick={(ev) => ev.stopPropagation()} onPointerDown={(ev) => ev.stopPropagation()}>
             <Feature feature={features[0]} entity={e} color={color} />
           </div>
         )}
       </div>
       {!inline && features.length > 0 && (
-        <div className="flex flex-col gap-3 px-3 pb-3">
+        <div className="flex cursor-default flex-col gap-3 px-3 pb-3" onClick={(ev) => ev.stopPropagation()} onPointerDown={(ev) => ev.stopPropagation()}>
           {features.map((f, i) => (
             <Feature key={i} feature={f} entity={e} color={color} />
           ))}
