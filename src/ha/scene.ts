@@ -8,6 +8,19 @@ export type SceneState = Record<string, unknown> & { state: string };
 /** Dominios que se pueden incluir en una escena desde la app. */
 export const SCENE_DOMAINS = ['light', 'switch', 'fan', 'cover', 'input_boolean', 'media_player'];
 
+const ACTION_DOMAINS = ['scene', 'script', 'button', 'input_button', 'remote', 'automation'];
+const READ_ONLY_DOMAINS = ['sensor', 'binary_sensor', 'weather', 'sun', 'zone', 'person', 'device_tracker', 'calendar', 'event', 'update', 'image', 'camera'];
+
+/** Por qué una entidad no se puede agregar a una escena (null si se puede). */
+export function sceneBlockedReason(entityId: string): string | null {
+  const d = domainOf(entityId);
+  if (SCENE_DOMAINS.includes(d)) return null;
+  if (ACTION_DOMAINS.includes(d))
+    return 'Es una acción, no un estado: una escena solo guarda cómo quedan los dispositivos. Para dispararla usá una automatización (o activala junto con esta escena).';
+  if (READ_ONLY_DOMAINS.includes(d)) return 'Solo informa un valor: no se puede controlar desde una escena.';
+  return 'Este tipo de entidad todavía no se puede agregar a escenas desde la app.';
+}
+
 /** Estado actual de la entidad como punto de partida para la escena (igual que hace el editor de HA). */
 export function snapshot(e: HassEntity): SceneState {
   const d = domainOf(e.entity_id);

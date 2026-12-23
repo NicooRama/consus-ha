@@ -301,7 +301,7 @@ interface BlockProps {
   onMove?: (i: number, dir: -1 | 1) => void;
 }
 
-function Block({ color, icon, title, subtitle, empty, addLabel, items, describe, joiner, numbered, tried, onAdd, onEdit, onRemove, onMove }: BlockProps) {
+export function Block({ color, icon, title, subtitle, empty, addLabel, items, describe, joiner, numbered, tried, onAdd, onEdit, onRemove, onMove }: BlockProps) {
   return (
     <section className="rounded-3xl border border-line bg-surface p-4 sm:p-5" style={{ ['--block' as string]: color }}>
       <header className="mb-4 flex items-center gap-3">

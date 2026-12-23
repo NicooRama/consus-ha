@@ -1,4 +1,5 @@
 import type { AutomationConfig } from './automation';
+import { slugify } from '../lib/format';
 import type { Dashboard, DashboardInput, LovelaceConfig } from './lovelace';
 import {
   callService,
@@ -24,6 +25,7 @@ import {
   type HistoryPoint,
   isEditableScene,
   type SceneConfig,
+  type ScriptConfig,
   type Registries,
   type TemplateResult,
 } from './types';
@@ -261,6 +263,26 @@ class RealClient implements HaClient {
       throw new Error('La escena se guardó, pero Home Assistant no la cargó. Revisá que configuration.yaml tenga "scene: !include scenes.yaml".');
     }
     return entityId;
+  }
+
+  async createScript(config: ScriptConfig) {
+    // El id del script es su object_id (script.<id>): tiene que ser un slug y no chocar con uno existente.
+    const base = slugify(config.alias) || 'script';
+    const taken = await this.statesIds();
+    let id = base;
+    for (let i = 2; taken[`script.${id}`]; i++) id = `${base}_${i}`;
+    await this.rest('POST', `/api/config/script/config/${encodeURIComponent(id)}`, config);
+    const entityId = await this.findEntity((e) => e.platform === 'script' && e.unique_id === id);
+    if (!entityId) {
+      throw new Error('El script se guardó, pero Home Assistant no lo cargó. Revisá que configuration.yaml tenga "script: !include scripts.yaml".');
+    }
+    return entityId;
+  }
+
+  private async statesIds(): Promise<Record<string, true>> {
+    const entries = await this.ws<EntityRegistryEntry[]>({ type: 'config/entity_registry/list' });
+    const states = await this.ws<Array<{ entity_id: string }>>({ type: 'get_states' });
+    return Object.fromEntries([...entries.map((e) => e.entity_id), ...states.map((s) => s.entity_id)].map((id) => [id, true as const]));
   }
 
   async listDashboards() {

@@ -4,6 +4,7 @@ import { EntityPicker } from '../components/EntityPicker';
 import { Icon } from '../components/Icon';
 import { IconPicker } from '../components/IconPicker';
 import { SceneEditor } from '../components/SceneEditor';
+import { ScriptEditor } from '../components/ScriptEditor';
 import { IrClimateSetup } from '../components/IrClimateSetup';
 import { Tile } from '../components/Tile';
 import { Button, cx, FieldLabel, Segmented, Spinner, Switch } from '../components/ui';
@@ -337,6 +338,8 @@ function FieldInput({ field: f, values, set, live }: { field: FieldDef; values: 
       return <TemplateEditor field={f} value={v ?? ''} onChange={(nv) => set(f.key, nv)} live={live} />;
     case 'scene':
       return <SceneEditor value={v} onChange={(nv) => set(f.key, nv)} />;
+    case 'script':
+      return <ScriptEditor value={v} onChange={(nv) => set(f.key, nv)} />;
     case 'ir_climate':
       return <IrClimateSetup value={v} onChange={(nv) => set(f.key, nv)} />;
     case 'entities': {

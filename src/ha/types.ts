@@ -60,6 +60,15 @@ export interface EntityChanges {
 }
 
 /** Escena en el formato de scenes.yaml: estado deseado por entidad ({ state: 'on', brightness: 255, rgb_color: [...] }). */
+/** Script de Home Assistant (scripts.yaml): una secuencia de acciones que se ejecutan en orden. */
+export interface ScriptConfig {
+  alias: string;
+  icon?: string;
+  description?: string;
+  mode?: 'single' | 'restart' | 'queued' | 'parallel';
+  sequence: Array<Record<string, unknown>>;
+}
+
 export interface SceneConfig {
   id?: string;
   name: string;
@@ -115,6 +124,8 @@ export interface HaClient {
   deleteAutomation(configId: string): Promise<void>;
   /** Crea o actualiza una escena (scenes.yaml) y devuelve su entity_id. */
   saveScene(config: SceneConfig): Promise<string>;
+  /** Crea un script (scripts.yaml) y devuelve su entity_id (script.<id>). */
+  createScript(config: ScriptConfig): Promise<string>;
   /** Servicios notify.* disponibles (p. ej. notify.mobile_app_celular). */
   listNotifyServices(): Promise<string[]>;
   // ----- Dashboards (Lovelace) -----

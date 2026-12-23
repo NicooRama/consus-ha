@@ -1,4 +1,5 @@
 import { createIrClimate, emptySetup, type IrSetup } from './irClimate';
+import { itemProblem, serializeAction, type ActionItem } from './automation';
 import type { HaClient, HassEntities } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,6 +16,7 @@ export type FieldDef = { key: string; label: string; help?: string; showIf?: (v:
   | { kind: 'template'; placeholder: string; examples: Array<{ label: string; template: string }> }
   | { kind: 'entities'; domainKey: string }
   | { kind: 'scene' }
+  | { kind: 'script' }
   | { kind: 'ir_climate' }
 );
 
@@ -90,6 +92,26 @@ export const CREATABLES: Creatable[] = [
     preview: () => ({ state: 'unknown', attributes: {} }),
     iconOnCreate: true,
     create: (c, name, icon, v) => c.saveScene({ name, ...withIcon(icon), entities: v.entities }),
+  },
+  {
+    id: 'script',
+    group: 'Utilidades',
+    title: 'Script',
+    description: 'Una lista de pasos que se hacen en orden con un toque: activar escenas, prender o apagar cosas, esperar, avisar.',
+    examples: 'Bajar cortinas y luces de cena · Me voy a dormir · Llegué a casa',
+    icon: 'mdi:script-text-play',
+    iconSuggestions: ['mdi:script-text-play', 'mdi:play-circle', 'mdi:silverware-fork-knife', 'mdi:weather-night', 'mdi:home-import-outline', 'mdi:exit-run', 'mdi:movie-open', 'mdi:roller-shade-closed'],
+    defaults: { actions: [] },
+    fields: [{ key: 'actions', label: 'Pasos', kind: 'script' }],
+    resultDomain: () => 'script',
+    validate: (v) => {
+      const actions = v.actions as ActionItem[];
+      if (!actions.length) return 'Agregá al menos un paso.';
+      return actions.some((a) => itemProblem(a)) ? 'Hay pasos incompletos (marcados en amarillo).' : null;
+    },
+    preview: () => ({ state: 'off', attributes: {} }),
+    iconOnCreate: true,
+    create: (c, name, icon, v) => c.createScript({ alias: name, ...withIcon(icon), mode: 'single', sequence: (v.actions as ActionItem[]).map(serializeAction) }),
   },
   {
     id: 'ir_climate',

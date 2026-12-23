@@ -242,7 +242,7 @@ function serializeCondition(c: ConditionItem): Raw {
   }
 }
 
-function serializeAction(a: ActionItem): Raw {
+export function serializeAction(a: ActionItem): Raw {
   switch (a.kind) {
     case 'service': {
       const data = Object.fromEntries(Object.entries(a.data).filter(([, v]) => v !== '' && v != null));

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { domainOf, entityIcon, entityName } from '../ha/domains';
 import { errorMessage } from '../ha/realClient';
-import { SCENE_DOMAINS, snapshot, type SceneState } from '../ha/scene';
+import { sceneBlockedReason, snapshot, type SceneState } from '../ha/scene';
 import type { HassEntity } from '../ha/types';
 import { COLOR_SWATCHES, hexToRgb, isRgb, rgbToHex, sameRgb, supportsColor, type Rgb } from '../lib/color';
 import { useHa } from '../store';
@@ -10,6 +10,8 @@ import { Icon } from './Icon';
 import { Button, cx, FieldLabel, Segmented, Slider } from './ui';
 
 type SceneEntities = Record<string, SceneState>;
+
+const sceneBlocked = (e: HassEntity) => sceneBlockedReason(e.entity_id);
 
 /** Editor de una escena: qué dispositivos incluye y cómo quedan. */
 export function SceneEditor({ value, onChange }: { value: SceneEntities; onChange: (v: SceneEntities) => void }) {
@@ -75,7 +77,7 @@ export function SceneEditor({ value, onChange }: { value: SceneEntities; onChang
           </Button>
         )}
       </div>
-      {picking && <EntityPicker domains={SCENE_DOMAINS} selected={ids} onToggle={toggle} maxHeight="max-h-64" />}
+      {picking && <EntityPicker selected={ids} onToggle={toggle} maxHeight="max-h-64" blockedReason={sceneBlocked} />}
     </div>
   );
 }

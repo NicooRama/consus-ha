@@ -15,6 +15,7 @@ import type {
   HistoryPoint,
   Registries,
   SceneConfig,
+  ScriptConfig,
   TemplateResult,
 } from './types';
 
@@ -320,6 +321,7 @@ class DemoClient implements HaClient {
   private templateListeners = new Set<() => void>();
   private notifyListeners = new Set<(n: { title?: string; message: string }) => void>();
   private automations = new Map<string, AutomationConfig>(); // entity_id -> config
+  private scripts = new Map<string, ScriptConfig>(); // entity_id -> config (solo los creados desde la app)
   private runs = new Map<string, number>(); // entity_id -> ejecución vigente
   private changes: Array<{ id: string; from: string; to: string }> = [];
   private lastMinute = '';
@@ -445,6 +447,44 @@ class DemoClient implements HaClient {
         this.emitEntities();
       }
     }
+  }
+
+  /** Ejecuta la secuencia de un script creado desde la app (mientras corre queda "on"). */
+  private async runScript(id: string) {
+    const cfg = this.scripts.get(id);
+    if (!cfg) return;
+    try {
+      for (const a of cfg.sequence as Raw[]) {
+        const service: string | undefined = a.action ?? a.service;
+        if (service?.includes('.')) {
+          const [domain, name] = service.split('.');
+          const ids = targetIds(a);
+          const data = { ...(a.data ?? {}) };
+          delete data.entity_id;
+          await this.callService(domain, name, data, ids.length ? { entity_id: ids } : undefined);
+        } else if ('delay' in a) {
+          await delay((durationToSeconds(a.delay) ?? 0) * 1000);
+        }
+      }
+    } catch (e) {
+      console.warn('[demo] el script falló', e);
+    } finally {
+      if (this.entities[id]) {
+        this.patch(id, 'off', { last_triggered: iso() });
+        this.emitEntities();
+      }
+    }
+  }
+
+  async createScript(config: ScriptConfig) {
+    await delay(350);
+    const entityId = `script.${this.uniqueId('script', config.alias)}`;
+    this.entities[entityId] = mk(entityId, 'off', { friendly_name: config.alias, mode: config.mode ?? 'single', last_triggered: null, ...(config.icon ? { icon: config.icon } : {}) });
+    this.reg.push(regEntry(entityId, null, { platform: 'script', unique_id: entityId.slice('script.'.length) }));
+    this.scripts.set(entityId, structuredClone(config));
+    this.emitRegistries();
+    this.emitEntities();
+    return entityId;
   }
 
   private emitRegistries() {
@@ -593,6 +633,7 @@ class DemoClient implements HaClient {
       }
       this.applyService(e, domain, service, data);
       if (domain === 'scene' && service === 'turn_on') this.applyScene(this.scenes.get(id) ?? {});
+      if (domain === 'script' && service === 'turn_on' && this.scripts.has(id)) void this.runScript(id);
     }
     this.emitEntities();
   }

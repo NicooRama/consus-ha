@@ -15,10 +15,15 @@ interface Props {
   maxHeight?: string;
   /** Filtro adicional (p. ej. solo entidades numéricas). */
   filter?: (e: HassEntity) => boolean;
+  /**
+   * Entidades que existen pero no se pueden elegir acá, con el motivo. No se listan de entrada: aparecen
+   * (deshabilitadas y al final) solo al buscar, para que se entienda por qué no se pueden agregar.
+   */
+  blockedReason?: (e: HassEntity) => string | null;
 }
 
 /** Lista buscable de entidades (selección simple o múltiple). */
-export function EntityPicker({ domains, selected, onToggle, multiple = true, maxHeight = 'max-h-72', filter }: Props) {
+export function EntityPicker({ domains, selected, onToggle, multiple = true, maxHeight = 'max-h-72', filter, blockedReason }: Props) {
   const entities = useHa((s) => s.entities);
   const registry = useHa((s) => s.registry);
   const [query, setQuery] = useState('');
@@ -28,11 +33,17 @@ export function EntityPicker({ domains, selected, onToggle, multiple = true, max
     return Object.values(entities)
       .filter((e) => !domains?.length || domains.includes(domainOf(e.entity_id)))
       .filter((e) => !filter || filter(e))
-      .map((e) => ({ e, name: entityName(e, registry[e.entity_id]) }))
+      .map((e) => ({ e, name: entityName(e, registry[e.entity_id]), blocked: selected.includes(e.entity_id) ? null : (blockedReason?.(e) ?? null) }))
+      .filter(({ blocked }) => !blocked || q)
       .filter(({ e, name }) => !q || slugify(name).includes(q) || e.entity_id.includes(q))
-      .sort((a, b) => Number(selected.includes(b.e.entity_id)) - Number(selected.includes(a.e.entity_id)) || a.name.localeCompare(b.name, 'es'))
+      .sort(
+        (a, b) =>
+          Number(!!a.blocked) - Number(!!b.blocked) ||
+          Number(selected.includes(b.e.entity_id)) - Number(selected.includes(a.e.entity_id)) ||
+          a.name.localeCompare(b.name, 'es'),
+      )
       .slice(0, 150);
-  }, [entities, registry, domains, query, selected, filter]);
+  }, [entities, registry, domains, query, selected, filter, blockedReason]);
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-surface-2">
@@ -42,8 +53,21 @@ export function EntityPicker({ domains, selected, onToggle, multiple = true, max
       </div>
       <ul className={cx('overflow-y-auto p-1.5', maxHeight)} role="listbox" aria-multiselectable={multiple}>
         {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">No hay entidades que coincidan.</li>}
-        {list.map(({ e, name }) => {
+        {list.map(({ e, name, blocked }) => {
           const on = selected.includes(e.entity_id);
+          if (blocked) {
+            return (
+              <li key={e.entity_id} className="flex items-start gap-3 rounded-xl px-2.5 py-2 opacity-60" aria-disabled="true">
+                <Icon name={entityIcon(e, registry[e.entity_id])} size={20} className="mt-0.5 shrink-0 text-faint" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{name}</span>
+                  <span className="block truncate font-mono text-[11px] text-faint">{e.entity_id}</span>
+                  <span className="mt-0.5 block text-xs text-muted">{blocked}</span>
+                </span>
+                <Icon name="mdi:cancel" size={18} className="mt-0.5 shrink-0 text-faint" />
+              </li>
+            );
+          }
           return (
             <li key={e.entity_id}>
               <button
