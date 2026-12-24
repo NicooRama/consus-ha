@@ -1,6 +1,6 @@
 import { createIrClimate, emptySetup, type IrSetup } from './irClimate';
-import { itemProblem, serializeAction, type ActionItem } from './automation';
-import type { HaClient, HassEntities } from './types';
+import { itemProblem, parseAction, serializeAction, type ActionItem, type Raw } from './automation';
+import type { EntityRegistryEntry, HaClient, HassEntities } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Values = Record<string, any>;
@@ -37,12 +37,16 @@ export interface Creatable {
   preview: (v: Values, entities: HassEntities) => { state: string; attributes: Values };
   /** El ícono va en la creación si el tipo lo soporta; si no, se aplica después vía registro. */
   iconOnCreate: boolean;
-  create: (client: HaClient, name: string, icon: string | null, v: Values) => Promise<string>;
+  /** Crea la entidad, o la actualiza si viene `entry` (solo los tipos con `load`). */
+  create: (client: HaClient, name: string, icon: string | null, v: Values, entry?: EntityRegistryEntry) => Promise<string>;
+  /** Lee lo guardado de una entidad existente para editarla. Sin esto, el tipo solo se puede crear. */
+  load?: (client: HaClient, entry: EntityRegistryEntry) => Promise<{ name: string; icon: string | null; values: Values } | null>;
   /** Es un template: la vista previa usa render_template en vivo. */
   live?: boolean;
 }
 
 const withIcon = (icon: string | null) => (icon ? { icon } : {});
+type ScriptConfigRaw = { alias?: string; icon?: string; mode?: string; sequence?: Raw[] | Raw } & Raw;
 const num = (v: unknown) => (v === '' || v == null ? undefined : Number(v));
 
 const SENSOR_CLASSES = [
@@ -91,7 +95,11 @@ export const CREATABLES: Creatable[] = [
     validate: (v) => (Object.keys(v.entities).length === 0 ? 'Agregá al menos un dispositivo.' : null),
     preview: () => ({ state: 'unknown', attributes: {} }),
     iconOnCreate: true,
-    create: (c, name, icon, v) => c.saveScene({ name, ...withIcon(icon), entities: v.entities }),
+    create: (c, name, icon, v, entry) => c.saveScene({ ...(entry ? { id: entry.unique_id! } : {}), name, ...withIcon(icon), entities: v.entities }),
+    load: async (c, entry) => {
+      const cfg = await c.getSceneConfig(entry);
+      return cfg && { name: cfg.name ?? '', icon: cfg.icon ?? null, values: { entities: cfg.entities ?? {} } };
+    },
   },
   {
     id: 'script',
@@ -111,7 +119,19 @@ export const CREATABLES: Creatable[] = [
     },
     preview: () => ({ state: 'off', attributes: {} }),
     iconOnCreate: true,
-    create: (c, name, icon, v) => c.createScript({ alias: name, ...withIcon(icon), mode: 'single', sequence: (v.actions as ActionItem[]).map(serializeAction) }),
+    create: (c, name, icon, v, entry) =>
+      c.saveScript(
+        { ...(v.extra as Raw), alias: name, ...withIcon(icon), mode: v.mode ?? 'single', sequence: (v.actions as ActionItem[]).map(serializeAction) },
+        entry?.unique_id ?? undefined,
+      ),
+    load: async (c, entry) => {
+      const cfg = await c.getScriptConfig(entry);
+      if (!cfg) return null;
+      // Lo que el editor no maneja (description, fields, variables…) se conserva tal cual al guardar.
+      const { alias, icon, mode, sequence, ...extra } = cfg as ScriptConfigRaw;
+      const steps = Array.isArray(sequence) ? sequence : sequence ? [sequence] : [];
+      return { name: alias ?? '', icon: icon ?? null, values: { actions: steps.map(parseAction), mode: mode ?? 'single', extra } };
+    },
   },
   {
     id: 'ir_climate',

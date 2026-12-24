@@ -11,7 +11,7 @@ import { Button, cx, FieldLabel, Segmented, Spinner, Switch } from '../component
 import { CREATABLES, type Creatable, type FieldDef, type Values } from '../ha/creatables';
 import { entityName } from '../ha/domains';
 import { errorMessage } from '../ha/realClient';
-import type { HassEntity, TemplateResult } from '../ha/types';
+import type { EntityRegistryEntry, HassEntity, TemplateResult } from '../ha/types';
 import { slugify } from '../lib/format';
 import { navigate } from '../lib/router';
 import { useHa } from '../store';
@@ -22,7 +22,8 @@ const GROUPS: Array<{ id: Creatable['group']; title: string; subtitle: string }>
   { id: 'Avanzado', title: 'Combinar entidades', subtitle: 'Creá entidades nuevas a partir de las que ya tenés.' },
 ];
 
-export function CreatePage({ initialType }: { initialType?: string }) {
+/** /create, /create/<tipo>, /create/<tipo>/edit/<entity_id> */
+export function CreatePage({ initialType, editId }: { initialType?: string; editId?: string }) {
   const [type, setType] = useState<Creatable | null>(() => CREATABLES.find((c) => c.id === initialType) ?? null);
   const [created, setCreated] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ export function CreatePage({ initialType }: { initialType?: string }) {
     setCreated(null);
   }, [initialType]);
 
+  if (type && editId) return <EditExisting key={editId} type={type} entityId={editId} />;
   if (created) return <Done entityId={created} onAnother={() => { setCreated(null); navigate('/create'); }} />;
   if (type) return <Configure key={type.id} type={type} onBack={() => navigate('/create')} onCreated={setCreated} />;
 
@@ -100,15 +102,85 @@ export function CreatableGrid({ onPick, compact }: { onPick: (c: Creatable) => v
 
 // ---------------------------------------------------------------------------
 
+/** Edición de una entidad existente (escena, script): carga lo guardado y abre el mismo formulario. */
+function EditExisting({ type, entityId }: { type: Creatable; entityId: string }) {
+  const client = useHa((s) => s.client);
+  const entry = useHa((s) => s.registry[entityId]);
+  const openEntity = useHa((s) => s.openEntity);
+  const toast = useHa((s) => s.toast);
+  const [loaded, setLoaded] = useState<Awaited<ReturnType<NonNullable<Creatable['load']>>> | 'error' | undefined>();
+  const ready = !!client && !!entry;
+
+  useEffect(() => {
+    if (!ready || !type.load) return;
+    let alive = true;
+    type.load(client, entry).then(
+      (r) => alive && setLoaded(r ?? 'error'),
+      () => alive && setLoaded('error'),
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, type, entityId]);
+
+  const back = () => (history.length > 1 ? history.back() : navigate('/'));
+
+  if (!type.load || loaded === 'error') {
+    return (
+      <div className="mx-auto max-w-md py-10 text-center">
+        <Icon name="mdi:alert-circle-outline" size={42} className="mx-auto text-amber-400" />
+        <h1 className="mt-4 text-xl font-semibold">No se puede editar desde acá</h1>
+        <p className="mt-1 text-sm text-muted">
+          No encontré la configuración de <span className="font-mono">{entityId}</span> en Home Assistant. Si está definida en YAML a mano, editala ahí.
+        </p>
+        <Button className="mt-6" icon="mdi:arrow-left" onClick={back}>Volver</Button>
+      </div>
+    );
+  }
+  if (!loaded || !entry) {
+    return (
+      <div className="grid place-items-center py-20">
+        <Spinner />
+      </div>
+    );
+  }
+  return (
+    <Configure
+      type={type}
+      edit={{ entry, ...loaded }}
+      onBack={back}
+      onCreated={(id) => {
+        toast('Cambios guardados', 'success');
+        back();
+        setTimeout(() => openEntity(id), 50);
+      }}
+    />
+  );
+}
+
 /** Formulario para crear una entidad de un tipo. embedded: dentro de una ventana (p. ej. desde la edición de un panel). */
-export function Configure({ type, onBack, onCreated, embedded }: { type: Creatable; onBack: () => void; onCreated: (id: string) => void; embedded?: boolean }) {
+export function Configure({
+  type,
+  onBack,
+  onCreated,
+  embedded,
+  edit,
+}: {
+  type: Creatable;
+  onBack: () => void;
+  onCreated: (id: string) => void;
+  embedded?: boolean;
+  /** Editar una entidad existente con lo que ya tiene guardado. */
+  edit?: { entry: EntityRegistryEntry; name: string; icon: string | null; values: Values };
+}) {
   const client = useHa((s) => s.client);
   const entities = useHa((s) => s.entities);
   const toast = useHa((s) => s.toast);
-  const [name, setName] = useState('');
-  const [icon, setIcon] = useState<string | null>(null);
-  const [area, setArea] = useState<string | null>(null);
-  const [values, setValues] = useState<Values>(() => structuredClone(type.defaults));
+  const [name, setName] = useState(edit?.name ?? '');
+  const [icon, setIcon] = useState<string | null>(edit?.icon ?? null);
+  const [area, setArea] = useState<string | null>(edit?.entry.area_id ?? null);
+  const [values, setValues] = useState<Values>(() => structuredClone(edit ? { ...type.defaults, ...edit.values } : type.defaults));
   const [live, setLive] = useState<TemplateResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -116,8 +188,8 @@ export function Configure({ type, onBack, onCreated, embedded }: { type: Creatab
   const set = (key: string, v: unknown) => setValues((prev) => ({ ...prev, [key]: v }));
   const error = !name.trim() ? 'Ponele un nombre.' : type.validate(values);
   const domain = type.resultDomain(values);
-  const entityId = `${domain}.${slugify(name) || '…'}`;
-  const nameExists = !!entities[entityId];
+  const entityId = edit ? edit.entry.entity_id : `${domain}.${slugify(name) || '…'}`;
+  const nameExists = !edit && !!entities[entityId];
 
   // Plantillas: render en vivo contra Home Assistant.
   useEffect(() => {
@@ -159,10 +231,10 @@ export function Configure({ type, onBack, onCreated, embedded }: { type: Creatab
     if (error || !client) return;
     setSubmitting(true);
     try {
-      const id = await type.create(client, name.trim(), icon, values);
-      const changes: { icon?: string; area_id?: string } = {};
+      const id = await type.create(client, name.trim(), icon, values, edit?.entry);
+      const changes: { icon?: string; area_id?: string | null } = {};
       if (icon && !type.iconOnCreate) changes.icon = icon;
-      if (area) changes.area_id = area;
+      if (edit ? area !== (edit.entry.area_id ?? null) : area) changes.area_id = area;
       if (Object.keys(changes).length) {
         try {
           await client.updateEntity(id, changes);
@@ -181,14 +253,14 @@ export function Configure({ type, onBack, onCreated, embedded }: { type: Creatab
   return (
     <div className={embedded ? undefined : 'max-w-6xl'}>
       <button onClick={onBack} className="mb-4 inline-flex items-center gap-1 text-sm text-muted hover:text-fg">
-        <Icon name="mdi:arrow-left" size={18} /> Tipos de entidad
+        <Icon name="mdi:arrow-left" size={18} /> {edit ? 'Volver' : 'Tipos de entidad'}
       </button>
       <header className={cx('flex items-center gap-4', embedded ? 'mb-6' : 'mb-8')}>
         <span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent/12 text-accent">
           <Icon name={type.icon} size={30} />
         </span>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Nuevo: {type.title.toLowerCase()}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{edit ? `Editar ${type.title.toLowerCase()}: ${edit.name}` : `Nuevo: ${type.title.toLowerCase()}`}</h1>
           <p className="text-sm text-muted">{type.description}</p>
         </div>
       </header>
@@ -203,7 +275,7 @@ export function Configure({ type, onBack, onCreated, embedded }: { type: Creatab
         >
           <Step n={1} title="¿Cómo se llama?">
             <input
-              autoFocus
+              autoFocus={!edit}
               className="field !py-3.5 !text-lg"
               placeholder={type.examples.split(' · ')[0]}
               value={name}
@@ -211,7 +283,9 @@ export function Configure({ type, onBack, onCreated, embedded }: { type: Creatab
               aria-invalid={touched && !name.trim()}
             />
             <p className={cx('mt-2 text-xs', nameExists ? 'text-amber-400' : 'text-faint')}>
-              {nameExists ? (
+              {edit ? (
+                <>Es <span className="font-mono text-muted">{entityId}</span>; cambiar el nombre no cambia el id, así que lo que ya lo usa sigue andando.</>
+              ) : nameExists ? (
                 <>Ya existe <span className="font-mono">{entityId}</span>; Home Assistant le agregará un sufijo.</>
               ) : (
                 <>Se creará como <span className="font-mono text-muted">{entityId}</span></>
@@ -248,9 +322,9 @@ export function Configure({ type, onBack, onCreated, embedded }: { type: Creatab
 
           <div className={cx('sticky z-10', embedded ? 'bottom-0' : 'bottom-20 md:bottom-4')}>
           <div className="flex items-center gap-3 rounded-3xl border border-line bg-surface/90 p-3 shadow-xl backdrop-blur">
-            <p className={cx('flex-1 px-2 text-sm', touched && error ? 'text-danger' : 'text-muted')}>{error ?? 'Todo listo para crear.'}</p>
+            <p className={cx('flex-1 px-2 text-sm', touched && error ? 'text-danger' : 'text-muted')}>{error ?? (edit ? 'Listo para guardar.' : 'Todo listo para crear.')}</p>
             <Button type="submit" variant="primary" size="lg" loading={submitting} disabled={!!error && touched} icon="mdi:check">
-              {embedded ? 'Crear y agregar al panel' : 'Crear'}
+              {edit ? 'Guardar cambios' : embedded ? 'Crear y agregar al panel' : 'Crear'}
             </Button>
           </div>
           </div>

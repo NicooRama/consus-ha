@@ -79,6 +79,17 @@ export interface SceneConfig {
 /** Escena creada desde el editor de Home Assistant (o desde esta app): se puede borrar por la API. */
 export const isEditableScene = (entry: EntityRegistryEntry) => entry.platform === 'homeassistant' && entry.entity_id.startsWith('scene.') && !!entry.unique_id;
 
+/** Script de scripts.yaml (el unique_id es su id en el archivo): se puede editar y borrar por la API. */
+export const isEditableScript = (entry: EntityRegistryEntry) => entry.platform === 'script' && entry.entity_id.startsWith('script.') && !!entry.unique_id;
+
+/** Tipo de "Crear" con el que se edita esta entidad (null si no se puede editar desde la app). */
+export function editorFor(entry: EntityRegistryEntry | undefined): 'scene' | 'script' | null {
+  if (!entry) return null;
+  if (isEditableScene(entry)) return 'scene';
+  if (isEditableScript(entry)) return 'script';
+  return null;
+}
+
 export const HELPER_DOMAINS = [
   'input_boolean',
   'input_number',
@@ -124,8 +135,12 @@ export interface HaClient {
   deleteAutomation(configId: string): Promise<void>;
   /** Crea o actualiza una escena (scenes.yaml) y devuelve su entity_id. */
   saveScene(config: SceneConfig): Promise<string>;
-  /** Crea un script (scripts.yaml) y devuelve su entity_id (script.<id>). */
-  createScript(config: ScriptConfig): Promise<string>;
+  /** Config guardada de una escena editable (null si no se encuentra). */
+  getSceneConfig(entry: EntityRegistryEntry): Promise<SceneConfig | null>;
+  /** Crea (sin id) o actualiza (id = unique_id) un script de scripts.yaml y devuelve su entity_id (script.<id>). */
+  saveScript(config: ScriptConfig, id?: string): Promise<string>;
+  /** Config guardada de un script editable (null si no se encuentra). */
+  getScriptConfig(entry: EntityRegistryEntry): Promise<ScriptConfig | null>;
   /** Servicios notify.* disponibles (p. ej. notify.mobile_app_celular). */
   listNotifyServices(): Promise<string[]>;
   // ----- Dashboards (Lovelace) -----
@@ -145,6 +160,7 @@ export function canDelete(entry: EntityRegistryEntry | undefined): boolean {
   if (!entry) return false;
   if (entry.platform === 'automation' && entry.unique_id) return true;
   if (isEditableScene(entry)) return true;
+  if (isEditableScript(entry)) return true;
   if (entry.platform === 'consus_ac' && entry.unique_id) return true; // aire por infrarrojo (ver irClimate.ts)
   if ((HELPER_DOMAINS as readonly string[]).includes(entry.platform) && entry.unique_id) return true;
   return (FLOW_HANDLERS as readonly string[]).includes(entry.platform) && !!entry.config_entry_id;

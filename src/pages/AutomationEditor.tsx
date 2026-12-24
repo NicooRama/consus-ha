@@ -321,7 +321,7 @@ export function Block({ color, icon, title, subtitle, empty, addLabel, items, de
             <li key={item.uid}>
               {i > 0 && joiner && <div className="py-1 pl-14 text-xs font-semibold uppercase tracking-wide text-faint">{joiner}</div>}
               <div className={cx('group flex items-center gap-3 rounded-2xl border bg-surface-2 p-2.5 pr-2 transition', problem && tried ? 'border-danger/50' : problem ? 'border-amber-400/40' : 'border-transparent')}>
-                <button onClick={() => onEdit(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <button type="button" onClick={() => onEdit(i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <span className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-surface-3 text-[var(--block)]">
                     <Icon name={kindIcon(item)} size={20} />
                     {numbered && <span className="absolute -left-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-[var(--block)] text-[10px] font-bold text-[#10131a]">{i + 1}</span>}
@@ -333,21 +333,21 @@ export function Block({ color, icon, title, subtitle, empty, addLabel, items, de
                 </button>
                 {onMove && items.length > 1 && (
                   <span className="flex flex-col">
-                    <button onClick={() => onMove(i, -1)} disabled={i === 0} className="text-faint hover:text-fg disabled:opacity-20" aria-label="Subir">
+                    <button type="button" onClick={() => onMove(i, -1)} disabled={i === 0} className="text-faint hover:text-fg disabled:opacity-20" aria-label="Subir">
                       <Icon name="mdi:chevron-up" size={18} />
                     </button>
-                    <button onClick={() => onMove(i, 1)} disabled={i === items.length - 1} className="text-faint hover:text-fg disabled:opacity-20" aria-label="Bajar">
+                    <button type="button" onClick={() => onMove(i, 1)} disabled={i === items.length - 1} className="text-faint hover:text-fg disabled:opacity-20" aria-label="Bajar">
                       <Icon name="mdi:chevron-down" size={18} />
                     </button>
                   </span>
                 )}
-                <IconButton icon="mdi:close" label="Quitar" onClick={() => onRemove(i)} className="h-9 w-9 hover:text-danger" />
+                <IconButton type="button" icon="mdi:close" label="Quitar" onClick={() => onRemove(i)} className="h-9 w-9 hover:text-danger" />
               </div>
             </li>
           );
         })}
       </ol>
-      <Button variant="ghost" size="sm" icon="mdi:plus" className="mt-3 !text-[var(--block)]" onClick={onAdd}>
+      <Button type="button" variant="ghost" size="sm" icon="mdi:plus" className="mt-3 !text-[var(--block)]" onClick={onAdd}>
         {addLabel}
       </Button>
     </section>

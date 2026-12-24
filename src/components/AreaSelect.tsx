@@ -75,10 +75,10 @@ export function AreaSelect({ value, onChange, inheritedLabel }: { value: string 
               if (e.key === 'Escape') setAdding(false);
             }}
           />
-          <Button variant="primary" loading={busy} onClick={() => void create()} disabled={!name.trim()}>
+          <Button type="button" variant="primary" loading={busy} onClick={() => void create()} disabled={!name.trim()}>
             Crear
           </Button>
-          <Button variant="ghost" onClick={() => setAdding(false)}>
+          <Button type="button" variant="ghost" onClick={() => setAdding(false)}>
             Cancelar
           </Button>
         </div>

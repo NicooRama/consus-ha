@@ -24,6 +24,7 @@ import {
   type HelperDomain,
   type HistoryPoint,
   isEditableScene,
+  isEditableScript,
   type SceneConfig,
   type ScriptConfig,
   type Registries,
@@ -265,12 +266,31 @@ class RealClient implements HaClient {
     return entityId;
   }
 
-  async createScript(config: ScriptConfig) {
-    // El id del script es su object_id (script.<id>): tiene que ser un slug y no chocar con uno existente.
-    const base = slugify(config.alias) || 'script';
-    const taken = await this.statesIds();
-    let id = base;
-    for (let i = 2; taken[`script.${id}`]; i++) id = `${base}_${i}`;
+  async getSceneConfig(entry: EntityRegistryEntry) {
+    try {
+      return await this.rest<SceneConfig>('GET', `/api/config/scene/config/${encodeURIComponent(entry.unique_id!)}`);
+    } catch {
+      return null;
+    }
+  }
+
+  async getScriptConfig(entry: EntityRegistryEntry) {
+    try {
+      return await this.rest<ScriptConfig>('GET', `/api/config/script/config/${encodeURIComponent(entry.unique_id!)}`);
+    } catch {
+      return null;
+    }
+  }
+
+  async saveScript(config: ScriptConfig, existingId?: string) {
+    let id = existingId;
+    if (!id) {
+      // El id de un script nuevo es su object_id (script.<id>): tiene que ser un slug y no chocar con uno existente.
+      const base = slugify(config.alias) || 'script';
+      const taken = await this.statesIds();
+      id = base;
+      for (let i = 2; taken[`script.${id}`]; i++) id = `${base}_${i}`;
+    }
     await this.rest('POST', `/api/config/script/config/${encodeURIComponent(id)}`, config);
     const entityId = await this.findEntity((e) => e.platform === 'script' && e.unique_id === id);
     if (!entityId) {
@@ -325,6 +345,10 @@ class RealClient implements HaClient {
     if (entry.platform === 'automation' && entry.unique_id) return this.deleteAutomation(entry.unique_id);
     if (isEditableScene(entry)) {
       await this.rest('DELETE', `/api/config/scene/config/${encodeURIComponent(entry.unique_id!)}`);
+      return;
+    }
+    if (isEditableScript(entry)) {
+      await this.rest('DELETE', `/api/config/script/config/${encodeURIComponent(entry.unique_id!)}`);
       return;
     }
     if ((HELPER_DOMAINS as readonly string[]).includes(entry.platform) && entry.unique_id) {

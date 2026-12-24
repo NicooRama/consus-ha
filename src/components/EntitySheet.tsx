@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { domainOf, entityIcon, entityName, iconSuggestions, isActive, stateIcon, tileColor } from '../ha/domains';
 import { errorMessage } from '../ha/realClient';
-import { canDelete, type EntityRegistryEntry, type HassEntity } from '../ha/types';
+import { canDelete, editorFor, type EntityRegistryEntry, type HassEntity } from '../ha/types';
+import { navigate } from '../lib/router';
 import { formatState, timeAgo } from '../lib/format';
 import { areaIdOf, useHa, type SheetTab } from '../store';
 import { AreaSelect } from './AreaSelect';
@@ -53,6 +54,16 @@ export function EntitySheet() {
             {[areaName, formatState(entity)].filter(Boolean).join(' · ')}
           </p>
         </div>
+        {editorFor(reg) && (
+          <IconButton
+            icon="mdi:pencil-outline"
+            label={editorFor(reg) === 'script' ? 'Editar pasos' : 'Editar dispositivos'}
+            onClick={() => {
+              navigate(`/create/${editorFor(reg)}/edit/${entity.entity_id}`);
+              close();
+            }}
+          />
+        )}
         <IconButton
           icon={favorite ? 'mdi:star' : 'mdi:star-outline'}
           label={favorite ? 'Quitar de favoritos' : 'Agregar a favoritos'}

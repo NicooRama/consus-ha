@@ -476,15 +476,37 @@ class DemoClient implements HaClient {
     }
   }
 
-  async createScript(config: ScriptConfig) {
+  async saveScript(config: ScriptConfig, id?: string) {
     await delay(350);
-    const entityId = `script.${this.uniqueId('script', config.alias)}`;
-    this.entities[entityId] = mk(entityId, 'off', { friendly_name: config.alias, mode: config.mode ?? 'single', last_triggered: null, ...(config.icon ? { icon: config.icon } : {}) });
-    this.reg.push(regEntry(entityId, null, { platform: 'script', unique_id: entityId.slice('script.'.length) }));
+    const attrs: Attrs = { friendly_name: config.alias, mode: config.mode ?? 'single', icon: config.icon || undefined };
+    let entityId: string;
+    if (id) {
+      entityId = `script.${id}`;
+      if (!this.entities[entityId]) throw new Error('El script no existe');
+      this.patch(entityId, this.entities[entityId].state, attrs);
+    } else {
+      entityId = `script.${this.uniqueId('script', config.alias)}`;
+      this.entities[entityId] = mk(entityId, 'off', { ...attrs, last_triggered: null });
+      this.reg.push(regEntry(entityId, null, { platform: 'script', unique_id: entityId.slice('script.'.length) }));
+      this.emitRegistries();
+    }
     this.scripts.set(entityId, structuredClone(config));
-    this.emitRegistries();
     this.emitEntities();
     return entityId;
+  }
+
+  async getScriptConfig(entry: EntityRegistryEntry) {
+    await delay(150);
+    const cfg = this.scripts.get(entry.entity_id);
+    return cfg ? structuredClone(cfg) : null;
+  }
+
+  async getSceneConfig(entry: EntityRegistryEntry) {
+    await delay(150);
+    const entities = this.scenes.get(entry.entity_id);
+    const e = this.entities[entry.entity_id];
+    if (!entities || !e) return null;
+    return { id: entry.unique_id!, name: String(e.attributes.friendly_name ?? ''), ...(e.attributes.icon ? { icon: String(e.attributes.icon) } : {}), entities: structuredClone(entities) };
   }
 
   private emitRegistries() {
@@ -941,6 +963,7 @@ class DemoClient implements HaClient {
     this.templates.delete(entry.entity_id);
     this.groups.delete(entry.entity_id);
     this.scenes.delete(entry.entity_id);
+    this.scripts.delete(entry.entity_id);
     this.emitRegistries();
     this.emitEntities();
   }

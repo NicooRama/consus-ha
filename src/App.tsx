@@ -93,7 +93,7 @@ function Shell() {
   else if (route === '/automations') page = <AutomationsPage />;
   else if (route === '/dashboards') page = <DashboardsPage />;
   else if (route.startsWith('/dashboards/')) page = <DashboardViewPage key={parts[2]} dashKey={parts[2]} startEditing={parts[3] === 'edit'} />;
-  else if (route.startsWith('/create')) page = <CreatePage initialType={route.split('/')[2]} />;
+  else if (route.startsWith('/create')) page = <CreatePage initialType={route.split('/')[2]} editId={route.split('/')[3] === 'edit' ? route.split('/')[4] : undefined} />;
   else if (route === '/entities') page = <EntitiesPage />;
   else if (route === '/settings') page = <SettingsPage />;
   else if (route.startsWith('/spotify')) page = <SpotifyPage playlistId={parts[2] === 'playlist' ? parts[3] : undefined} />;

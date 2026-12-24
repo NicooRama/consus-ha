@@ -153,7 +153,7 @@ function parseCondition(raw: Raw): ConditionItem {
   return { uid: uid(), kind: 'raw', raw };
 }
 
-function parseAction(raw: Raw): ActionItem {
+export function parseAction(raw: Raw): ActionItem {
   const service: string | undefined = raw.action ?? raw.service;
   if (typeof service === 'string' && service.includes('.') && onlyKeys(raw, ['action', 'service', 'target', 'data', 'entity_id', 'enabled', 'metadata'])) {
     const target: Raw = raw.target ?? {};
